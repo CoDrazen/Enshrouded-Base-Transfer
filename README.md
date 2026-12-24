@@ -1,34 +1,99 @@
 # Enshrouded Base Transfer
 
-An offline desktop app for exporting a Flame Altar base from one Enshrouded 1.0 world and importing it into another at its original coordinates.
+Copy a base you built in Enshrouded 1.0 into another world. The base goes in the same spot on the map. You can also decide whether to bring its stored items, animals, and crops.
 
-## Download the beta
+## Download and open the app
 
-Download **EBT-v0.3.0-beta.zip** from the [v0.3.0-beta pre-release](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases/tag/v0.3.0-beta). Extract the whole archive into a folder you can write to.
+1. Download **EBT-v0.3.0-beta.zip** from the [beta release page](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases/tag/v0.3.0-beta).
+2. Extract the whole ZIP into its own folder.
+3. Open the launcher for your computer.
 
-- **Windows 10 or 11, x64.** Open **Start on Windows.vbs**. If VBScript is unavailable, open `run.bat`.
-- **Linux x86-64.** Open **Start on Linux.desktop** and allow launching if your file manager asks. You can also run `sh run.sh` from the extracted folder. Linux requires glibc 2.34 or newer and an X11 or Wayland desktop. The first launch unpacks the bundled runtime.
+   - **Windows 10 or 11 (64-bit).** Double-click **Start on Windows.vbs**. If it will not open, try `run.bat`.
+   - **Linux (64-bit Intel or AMD).** Open **Start on Linux.desktop**. Choose **Allow Launching** if your file manager asks. The first launch may take a few seconds. If the launcher will not open, open a terminal in the extracted folder and run `sh run.sh`.
 
-The portable ZIP includes Python and Qt. The app runs offline and uses the `Base Builds` folder for exports by default.
+The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-## Test a base transfer
+## Find your world save and make a test copy
 
-1. Close Enshrouded and make a copy of the destination world save.
-2. In **Export**, select your source world and base. Enable any extras you want to include, then save the `.ensbase` package.
-3. In **Import**, select the package and your destination copy. Enable the extras you want to bring and review the preview.
-4. Click **Import base**. The app backs up the selected world file beside it, then updates it. Load the test world in Enshrouded to check the result.
+A **world save** is the file Enshrouded uses to remember a world. World files have names like `world0.ksd` and `world1.ksd`. The app shows the world name after you pick a file so you can check you chose the right one.
 
-You can select chest contents, workstation contents, livestock and released fish, and planted crops independently. The preview shows placement conflicts, supported capacity limits, and expected altar knowledge entries. The importer preserves the destination world's Flame level.
+1. Close Enshrouded.
+2. Open your save folder. On Windows, a local save is usually in `Saved Games\keen games\Enshrouded\default` inside your user folder. You can paste `%USERPROFILE%\Saved Games\keen games\Enshrouded\default` into the File Explorer address bar.
+3. Copy the world file you want to **import into**. Paste it into a separate folder, such as **EBT Test Saves** on your desktop. Keep the same filename.
+4. Use the file in **EBT Test Saves** as your destination in the app.
 
-## Compatibility
+If you use Steam Cloud or cannot find your save, see [Keen Games’ guide to save locations and world slots](https://enshrouded.zendesk.com/hc/en-us/articles/17764283835677-Save-Game-Management).
 
-The beta supports verified Enshrouded 1.0 save layouts. If the app recognizes an older save, open and save a copy in Enshrouded 1.0 before exporting.
+<details>
+<summary>Finding a local save on Linux</summary>
 
-The portable ZIP was tested on Windows and Ubuntu under WSLg with X11 and Wayland. Feedback from native Linux desktops is especially welcome.
+**Browse** in the app can find local Enshrouded saves in common Steam folders. If it opens elsewhere, find your Steam library in your file manager and look for this folder inside it.
 
-## Run from a Git clone
+```text
+steamapps/compatdata/1203620/pfx/drive_c/users/steamuser/Saved Games/keen games/Enshrouded/default
+```
 
-Install Python 3.11–3.14 and open a terminal in the cloned folder. Create a local virtual environment and install the dependencies once.
+Your Steam library may be on another drive or in a hidden folder.
+
+</details>
+
+## Export a base
+
+1. In **Export**, click **Browse** next to **World save**. Choose the world that already contains the base you want to copy.
+2. Choose the base by its saved name.
+3. Turn on any extras you want to include. The switches start **Off**.
+4. Click **Export base…** and save the file. The app suggests its **Base Builds** folder.
+
+The file you just saved ends in `.ensbase`. It contains the base and the extras you chose. Use this file when you import the base.
+
+## Import the base into your copy
+
+1. In **Import**, click **Browse** next to **Source save or base package**. Choose the `.ensbase` file you exported.
+2. Click **Browse** next to **Destination world save**. Choose the `.ksd` file in **EBT Test Saves**.
+3. Turn on the extras you want to bring. A switch appears when the package contains that extra.
+4. Check the preview. It shows where the base will go and whether there is room for it. If **Import base…** is greyed out, read the message under **Destination checks**.
+5. Click **Import base…**, check the file path in the confirmation, and confirm.
+
+The app makes a backup beside your selected file before updating it. For example, the backup for `world0.ksd` is named `world0.ksd.before-import`. The destination world's Flame level stays the same.
+
+### Check the result in Enshrouded
+
+Use an empty slot under **Local** in Enshrouded to play the test copy. Close the game, copy the edited file into the local save folder, and name it for the empty slot. For example, slot 3 uses `world2.ksd`. Check that the chosen slot and filename are free before copying. Then reopen Enshrouded and load that slot.
+
+[Keen Games lists the filenames for world slots.](https://enshrouded.zendesk.com/hc/en-us/articles/17764283835677-Save-Game-Management)
+
+### Restore the backup
+
+1. Close Enshrouded.
+2. In the folder where you imported the base, move the edited world file to another folder so you can keep it.
+3. Make a copy of the `.before-import` backup in its original folder. Rename the new copy to the name the world file had before the import, such as `world0.ksd`.
+
+If you imported more than once, the later backups have numbers on the end. Use the backup from just before the import you want to undo.
+
+## Common questions
+
+**What are the extras?** You can choose chest contents, workstation contents, livestock and released fish, and planted crops. Turn an option on during export to put it in the file, then on during import to bring it into the other world.
+
+**Why is the import blocked?** The base might overlap an existing base, or the world may have reached a limit for altars, water dispensers, workstations, or animals. The preview calls workstations **Factories** and shows which check needs attention.
+
+**What does “older world save format” mean?** The beta reads supported Enshrouded 1.0 saves. Open and save a copy of your older world in Enshrouded 1.0, then choose the updated save in the app.
+
+**What are the expected altar knowledge entries?** Enshrouded may add journal or tutorial entries after it loads the imported altar. The preview shows the entries it expects. The world’s Flame level stays the same.
+
+**Why does the preview say some items will move into chests?** Placing certain collection pieces in a display can complete an objective. The app can carry those pieces over in chests to preserve your quest progress.
+
+## Report a problem
+
+Open a [GitHub issue](https://github.com/CoDrazen/Enshrouded-Base-Transfer/issues) with your operating system, your Enshrouded version, and the steps you took. Include the exact error or a screenshot if you have one. Keep your world saves and backups on your computer.
+
+The portable ZIP was tested on Windows and on Ubuntu running in WSLg. Feedback from native Linux desktops is especially welcome.
+
+<details>
+<summary>Technical requirements and running from Git source</summary>
+
+The Linux download requires glibc 2.34 or newer and an X11 or Wayland desktop.
+
+To run from a Git clone, install Python 3.11–3.14 and open a terminal in the cloned folder. Set up the dependencies once.
 
 **Windows (PowerShell)**
 
@@ -48,9 +113,7 @@ sh run.sh
 
 On later launches, use **Start on Windows.vbs** or **Start on Linux.desktop**, or run the same launcher from the terminal. The app uses the virtual environment in the cloned folder.
 
-## Report a problem
-
-Open a [GitHub issue](https://github.com/CoDrazen/Enshrouded-Base-Transfer/issues) with your OS version or Linux distro, the Enshrouded version, the steps you took, and the exact error or a screenshot. Start with that information and keep your test save and its backup available if more detail is needed.
+</details>
 
 ## License
 
