@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+/run.sh text eol=lf
+/*.desktop text eol=lf
+/run.bat text eol=crlf
+/*.vbs text eol=crlf

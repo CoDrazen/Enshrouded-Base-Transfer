@@ -1,11 +1,18 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+linux="$ROOT/runtime/linux"
+if [ ! -x "$linux/bin/python3" ] && [ ! -f "$ROOT/runtime/linux.tar.gz" ]; then
+    if [ -x "$ROOT/.venv/bin/python" ]; then
+        exec "$ROOT/.venv/bin/python" -IB "$ROOT/ensbase_ui.py" "$@"
+    fi
+    printf '%s\n' 'See Run from a Git clone in README.md, or extract the portable ZIP.' >&2
+    exit 1
+fi
 if [ "$(uname -m)" != "x86_64" ]; then
     printf '%s\n' 'This alpha is built for x86-64 Linux.' >&2
     exit 1
 fi
-linux="$ROOT/runtime/linux"
 if [ ! -x "$linux/bin/python3" ]; then
     if [ -e "$linux" ] && [ ! -x "$linux/bin/python3" ]; then
         printf '%s\n' 'The bundled Linux runtime is incomplete. Extract the ZIP into a new folder.' >&2

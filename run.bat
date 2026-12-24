@@ -1,9 +1,11 @@
 @echo off
 setlocal DisableDelayedExpansion
 set "ROOT=%~dp0"
-if not exist "%ROOT%runtime\windows\pythonw.exe" (
-    echo Extract the entire archive before opening Enshrouded Base Transfer.
+set "PYTHONW=%ROOT%runtime\windows\pythonw.exe"
+if not exist "%PYTHONW%" set "PYTHONW=%ROOT%.venv\Scripts\pythonw.exe"
+if not exist "%PYTHONW%" (
+    echo See Run from a Git clone in README.md, or extract the portable ZIP.
     pause
     exit /b 1
 )
-start "" "%ROOT%runtime\windows\pythonw.exe" -B "%ROOT%ensbase_ui.py" %*
+start "" "%PYTHONW%" -B "%ROOT%ensbase_ui.py" %*

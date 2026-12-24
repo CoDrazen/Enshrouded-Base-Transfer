@@ -26,8 +26,32 @@ The beta supports verified Enshrouded 1.0 save layouts. If the app recognizes an
 
 The portable ZIP was tested on Windows and Ubuntu under WSLg with X11 and Wayland. Feedback from native Linux desktops is especially welcome.
 
+## Run from a Git clone
+
+Install Python 3.11–3.14 and open a terminal in the cloned folder. Create a local virtual environment and install the dependencies once.
+
+**Windows (PowerShell)**
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\run.bat
+```
+
+**Linux**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+sh run.sh
+```
+
+On later launches, use **Start on Windows.vbs** or **Start on Linux.desktop**, or run the same launcher from the terminal. The app uses the virtual environment in the cloned folder.
+
 ## Report a problem
 
 Open a [GitHub issue](https://github.com/CoDrazen/Enshrouded-Base-Transfer/issues) with your OS version or Linux distro, the Enshrouded version, the steps you took, and the exact error or a screenshot. Start with that information and keep your test save and its backup available if more detail is needed.
 
-[Third-party notices](notices/THIRD-PARTY.txt)
+## License
+
+Enshrouded Base Transfer is licensed under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](LICENSE). Bundled dependencies have their own [third-party notices and licenses](notices/THIRD-PARTY.txt).
