@@ -1,0 +1,24 @@
+# Portable runtimes and local release outputs
+/runtime/
+/releases/
+/dist/
+/build/
+/EBT-*.zip
+/EnshroudedBaseTransfer-*.zip
+/EnshroudedBaseTransfer-*.tar.gz
+
+# Local game saves, import backups, and exported bases
+/Base Builds/
+*.ensbase
+*.ksd
+*.ksd.*
+*.before-import*
+
+# Python environments, caches, and local files
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+Thumbs.db
+.DS_Store

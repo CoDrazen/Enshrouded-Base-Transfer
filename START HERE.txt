@@ -1,0 +1,35 @@
+Enshrouded Base Transfer
+Version 0.3.0-beta
+
+Extract the entire archive into a folder you can write to. Keep the extracted
+files together. The app processes saves locally and runs offline.
+
+Choose your launcher
+
+Windows 10 or 11, x64
+Open Start on Windows.vbs. If VBScript is unavailable, open run.bat.
+
+Linux x86-64 with glibc 2.34 or newer and an X11 or Wayland desktop
+Extract the ZIP into a writable folder on your Linux machine. Open Start on
+Linux.desktop. Allow launching if your file manager asks. You can also run
+sh run.sh from the extracted folder to open the GUI.
+The first Linux launch unpacks the bundled runtime and can take a few seconds.
+
+Both platforms include Python and Qt. Linux uses your desktop's system display,
+graphics and font libraries.
+
+Testing a transfer
+
+1. Close Enshrouded and make a copy of the destination world save.
+2. In Export, select an Enshrouded 1.0 world and a base. Turn on any extras
+   you want to include, then save the package.
+3. In Import, choose the package and the destination copy. Turn on the
+   extras you want to bring. Check the preview and click Import base.
+4. The app makes a backup beside the selected file and then updates that file.
+   Load the imported test world in Enshrouded to check the result.
+
+Packages preserve the original coordinates. The preview checks placement and
+supported caps. An older save can be upgraded by loading it in Enshrouded 1.0.
+
+If something fails, share your operating system version and the exact error
+or a screenshot. Keep a copy of the test save and its before-import backup.

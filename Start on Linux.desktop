@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Start on Linux
+Exec=sh -c "exec sh \\"\\$(dirname -- \\"\\$1\\")/run.sh\\"" sh %k
+Terminal=false
+Categories=Utility;
