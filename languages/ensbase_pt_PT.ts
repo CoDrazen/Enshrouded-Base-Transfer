@@ -233,7 +233,7 @@
     </message>
     <message>
         <source>No file selected</source>
-        <translation>Nenhum ficheiro selecionado</translation>
+        <translation>Nada selecionado</translation>
     </message>
     <message>
         <source>Browse…</source>
@@ -433,7 +433,7 @@
     </message>
     <message>
         <source>Select files</source>
-        <translation>Selecionar ficheiros</translation>
+        <translation>Origem e destino</translation>
     </message>
     <message>
         <source>Source save or base package</source>
@@ -445,7 +445,7 @@
     </message>
     <message>
         <source>Destination world save</source>
-        <translation>Gravação do mundo de destino</translation>
+        <translation>Mundo de destino</translation>
     </message>
     <message>
         <source>Bring chest contents</source>

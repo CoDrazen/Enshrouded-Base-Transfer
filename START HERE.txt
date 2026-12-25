@@ -1,5 +1,5 @@
 Enshrouded Base Transfer
-Version 0.3.1-beta
+Version 0.3.2-beta
 
 Extract the entire archive into a folder you can write to. Keep the extracted
 files together. The app processes saves locally and runs offline.
@@ -20,9 +20,10 @@ graphics and font libraries.
 
 Choose your language
 
-Use the dropdown in the upper-right corner to select English, Français,
-Español or Português. English is selected on first launch. The app saves
-your choice in settings.ini beside the launchers.
+Use the dropdown in the upper-right corner to choose English, Français,
+Español, Português, Deutsch, Русский, 简体中文, 한국어 or Polski.
+English is selected on first launch. The app saves your choice in
+settings.ini beside the launchers.
 
 Testing a transfer
 

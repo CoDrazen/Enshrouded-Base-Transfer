@@ -33,3 +33,8 @@ https://pypi.org/project/zstandard/0.25.0/
 The Linux X11 helper libraries are from signed Ubuntu 22.04 packages.
 Package copyright files and upstream source identifiers are in x11-notices/.
 https://packages.ubuntu.com/jammy/
+
+Noto Sans CJK Regular 2.004
+Copyright (c) 2014-2021 Adobe. The bundled font is distributed under the
+SIL Open Font License 1.1. See ../languages/fonts/OFL.txt.
+https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans/OTC

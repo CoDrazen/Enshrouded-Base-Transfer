@@ -14,7 +14,7 @@ sys.path.insert(0, str(APP_ROOT))
 
 try:
     from PySide6.QtCore import QRect, QRectF, QSize, QThread, Qt, QUrl
-    from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
+    from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap
     from PySide6.QtWidgets import (
         QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
         QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QTabWidget, QTableWidget,
@@ -30,7 +30,9 @@ from ensbase.base_package import (
 from ensbase.container import DependencyUnavailable, DestinationChanged, SaveFormatError
 from ensbase.voxel_package import altar_voxel_package, plan_placement
 from ensbase.world import Altar, World, is_older_world_format, read_world
-from ui_language import LANGUAGES, JoinedText, Message, UiLanguage, localized, msg, render, retranslate_widgets
+from ui_language import (
+    LANGUAGES, JoinedText, Message, UiLanguage, localized, msg, render, retranslate_widgets, with_cjk_fallback,
+)
 
 
 STYLES = """
@@ -388,10 +390,11 @@ class AltarPicker(Picker):
             self.setItemText(index, render(text))
         self.blockSignals(False)
 
+
 class ExtrasSwitch(QCheckBox):
-    TRACK_WIDTH = 40
+    MIN_TRACK_WIDTH = 40
     TRACK_HEIGHT = 18
-    LABEL_START = 52
+    LABEL_GAP = 12
     TEXT_FLAGS = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap
 
     def __init__(self, text):
@@ -406,16 +409,28 @@ class ExtrasSwitch(QCheckBox):
         if self.isVisible():
             self.setMinimumHeight(self.heightForWidth(self.width()))
 
+    def _switch_font(self):
+        font = QFont(self.font())
+        font.setPixelSize(11)
+        font.setWeight(QFont.Weight.DemiBold)
+        return font
+
+    def _track_width(self):
+        metrics = QFontMetrics(self._switch_font())
+        state_width = max(metrics.horizontalAdvance(render(msg("On"))), metrics.horizontalAdvance(render(msg("Off"))))
+        return max(self.MIN_TRACK_WIDTH, state_width + self.TRACK_HEIGHT + 2)
+
     def sizeHint(self):
         metrics = self.fontMetrics()
-        return QSize(self.LABEL_START + metrics.horizontalAdvance(self.text()) + 2,
+        return QSize(self._track_width() + self.LABEL_GAP + metrics.horizontalAdvance(self.text()) + 2,
                      max(self.TRACK_HEIGHT + 6, metrics.height() + 8))
 
     def minimumSizeHint(self):
-        return QSize(self.LABEL_START, self.sizeHint().height())
+        return QSize(self._track_width() + self.LABEL_GAP, self.sizeHint().height())
 
     def heightForWidth(self, width):
-        label_rect = QRect(0, 0, max(1, width - self.LABEL_START - 2), 0)
+        label_width = width - self._track_width() - self.LABEL_GAP - 2
+        label_rect = QRect(0, 0, max(1, label_width), 0)
         text_height = self.fontMetrics().boundingRect(label_rect, self.TEXT_FLAGS, self.text()).height()
         return max(self.TRACK_HEIGHT + 6, text_height + 8)
 
@@ -431,7 +446,8 @@ class ExtrasSwitch(QCheckBox):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         checked = self.isChecked()
         enabled = self.isEnabled()
-        track = QRectF(2, (self.height() - self.TRACK_HEIGHT) / 2, self.TRACK_WIDTH, self.TRACK_HEIGHT)
+        track_width = self._track_width()
+        track = QRectF(2, (self.height() - self.TRACK_HEIGHT) / 2, track_width, self.TRACK_HEIGHT)
         radius = self.TRACK_HEIGHT / 2
         if not enabled:
             background, outline, ink = "#2a3031", "#697773", "#b8c3c0"
@@ -454,10 +470,7 @@ class ExtrasSwitch(QCheckBox):
         painter.setBrush(QColor(ink))
         painter.drawEllipse(QRectF(thumb_x, track.center().y() - diameter / 2, diameter, diameter))
 
-        switch_font = QFont(self.font())
-        switch_font.setPixelSize(11)
-        switch_font.setWeight(QFont.Weight.DemiBold)
-        painter.setFont(switch_font)
+        painter.setFont(self._switch_font())
         painter.setPen(QColor(ink))
         thumb_area = diameter + inset + 2
         state_label = track.adjusted(2, 0, -thumb_area, 0) if checked else track.adjusted(thumb_area, 0, -2, 0)
@@ -466,7 +479,7 @@ class ExtrasSwitch(QCheckBox):
 
         painter.setFont(self.font())
         painter.setPen(QColor("#f0eee7" if enabled else "#9ca7a7"))
-        text_rect = self.rect().adjusted(self.LABEL_START, 0, -2, 0)
+        text_rect = self.rect().adjusted(track_width + self.LABEL_GAP, 0, -2, 0)
         painter.drawText(text_rect, self.TEXT_FLAGS, self.text())
 
 
@@ -829,6 +842,7 @@ class TransferWindow(QMainWindow):
         self.tabs.setTabText(1, render(msg("Export")))
         self.altar_picker.retranslate_items()
         self.export_view.altar_picker.retranslate_items()
+        self._fit_check_captions()
         self._knowledge_headers()
         if self._plan is not None:
             self._show_knowledge(self._plan["predicted_altar_knowledge_additions"])
@@ -923,13 +937,13 @@ class TransferWindow(QMainWindow):
         }
         for row, (name, heading) in enumerate(captions.items()):
             caption = label(heading, "checkName", wrap=True)
-            caption.setMaximumWidth(145)
             rows.addWidget(caption, row, 0, Qt.AlignmentFlag.AlignTop)
             value = label("", "checkValue", wrap=True)
             localized(value, heading, "setAccessibleName")
             rows.addWidget(value, row, 1)
             self.check_captions[name] = caption
             self.check_values[name] = value
+        self._fit_check_captions()
         localized(self.check_values["Altar levels"], msg("An altar's level determines its protected build area."), "setToolTip")
         layout.addWidget(self.check_rows)
         self.checks = label("", "checks", wrap=True)
@@ -962,6 +976,13 @@ class TransferWindow(QMainWindow):
 
     def _knowledge_headers(self):
         self.knowledge_table.setHorizontalHeaderLabels([render(msg("Entry")), render(msg("Knowledge ID"))])
+
+    def _fit_check_captions(self):
+        for caption in self.check_captions.values():
+            caption.ensurePolished()
+        width = min(145, max(caption.fontMetrics().horizontalAdvance(caption.text())
+                             for caption in self.check_captions.values()))
+        self.check_rows.layout().setColumnMinimumWidth(0, width)
 
     def _fit_knowledge_table(self):
         table = self.knowledge_table
@@ -1347,7 +1368,8 @@ def main():
     app = QApplication([sys.argv[0]])
     app.setApplicationName("Enshrouded Base Transfer")
     app.setStyle("Fusion")
-    app.setFont(QFont("Segoe UI" if sys.platform == "win32" else "DejaVu Sans", 10))
+    font = QFont("Segoe UI" if sys.platform == "win32" else "DejaVu Sans", 10)
+    app.setFont(with_cjk_fallback(APP_ROOT, font))
     app.setStyleSheet(STYLES)
     window = TransferWindow()
     window.show()

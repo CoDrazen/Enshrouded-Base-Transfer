@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QSettings, QTranslator
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QWidget
 
 
@@ -12,7 +13,19 @@ LANGUAGES = {
     "fr": "Français",
     "es": "Español",
     "pt_PT": "Português",
+    "de": "Deutsch",
+    "ru": "Русский",
+    "zh_CN": "简体中文",
+    "ko": "한국어",
+    "pl": "Polski",
 }
+
+
+def with_cjk_fallback(app_root: Path, font: QFont) -> QFont:
+    font_path = app_root / "languages" / "fonts" / "NotoSansCJK-Regular.ttc"
+    if QFontDatabase.addApplicationFont(str(font_path)) >= 0:
+        font.setFamilies([font.family(), "Noto Sans CJK SC", "Noto Sans CJK KR"])
+    return font
 
 
 @dataclass(frozen=True)

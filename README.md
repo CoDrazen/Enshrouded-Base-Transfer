@@ -4,7 +4,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.3.1-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.3.2-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -15,7 +15,9 @@ The download includes everything the app needs to start on a supported desktop. 
 
 ## Choose your language
 
-Use the dropdown in the upper-right corner of the app to choose **English**, **Français**, **Español**, or **Português** (European Portuguese). The app starts in English and remembers your choice the next time you open it. You can switch languages while reviewing an import.
+Use the dropdown in the upper-right corner of the app to choose **English**, **Français**, **Español**, **Português**, **Deutsch**, **Русский**, **简体中文** (Simplified Chinese), **한국어** (Korean), or **Polski**.
+
+The app starts in English and remembers your choice the next time you open it. You can switch languages while reviewing an import. The single **Português** option uses wording for players in Portugal and Brazil. The app includes fallback fonts for Simplified Chinese and Korean.
 
 ## Find your world save and make a test copy
 
