@@ -10,7 +10,7 @@ if [ ! -x "$linux/bin/python3" ] && [ ! -f "$ROOT/runtime/linux.tar.gz" ]; then
     exit 1
 fi
 if [ "$(uname -m)" != "x86_64" ]; then
-    printf '%s\n' 'This alpha is built for x86-64 Linux.' >&2
+    printf '%s\n' 'This release is built for x86-64 Linux.' >&2
     exit 1
 fi
 if [ ! -x "$linux/bin/python3" ]; then

@@ -4,7 +4,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.3.0-beta.zip** from the [beta release page](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases/tag/v0.3.0-beta).
+1. Download **EBT-v0.3.1-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -12,6 +12,10 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
    - **Linux (64-bit Intel or AMD).** Open **Start on Linux.desktop**. Choose **Allow Launching** if your file manager asks. The first launch may take a few seconds. If the launcher will not open, open a terminal in the extracted folder and run `sh run.sh`.
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
+
+## Choose your language
+
+Use the dropdown in the upper-right corner of the app to choose **English**, **Français**, **Español**, or **Português** (European Portuguese). The app starts in English and remembers your choice the next time you open it. You can switch languages while reviewing an import.
 
 ## Find your world save and make a test copy
 
@@ -112,6 +116,8 @@ sh run.sh
 ```
 
 On later launches, use **Start on Windows.vbs** or **Start on Linux.desktop**, or run the same launcher from the terminal. The app uses the virtual environment in the cloned folder.
+
+The clone includes the translation files it needs. To update a translation, see the [translation guide](languages/README.md).
 
 </details>
 

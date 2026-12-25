@@ -1,5 +1,5 @@
 Enshrouded Base Transfer
-Version 0.3.0-beta
+Version 0.3.1-beta
 
 Extract the entire archive into a folder you can write to. Keep the extracted
 files together. The app processes saves locally and runs offline.
@@ -17,6 +17,12 @@ The first Linux launch unpacks the bundled runtime and can take a few seconds.
 
 Both platforms include Python and Qt. Linux uses your desktop's system display,
 graphics and font libraries.
+
+Choose your language
+
+Use the dropdown in the upper-right corner to select English, Français,
+Español or Português. English is selected on first launch. The app saves
+your choice in settings.ini beside the launchers.
 
 Testing a transfer
 

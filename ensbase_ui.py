@@ -30,6 +30,7 @@ from ensbase.base_package import (
 from ensbase.container import DependencyUnavailable, DestinationChanged, SaveFormatError
 from ensbase.voxel_package import altar_voxel_package, plan_placement
 from ensbase.world import Altar, World, is_older_world_format, read_world
+from ui_language import LANGUAGES, JoinedText, Message, UiLanguage, localized, msg, render, retranslate_widgets
 
 
 STYLES = """
@@ -92,13 +93,117 @@ QHeaderView::section {
 QToolTip { color: #f0eee7; background: #253235; border: 1px solid #556367; }
 """
 
-SAVE_FILTER = (
-    "Enshrouded world saves (world*.ksd world*.ksd.backup-*);;"
-    "Other save filenames (*.ksd *.ksd.backup-*);;All files (*)"
-)
-SOURCE_FILTER = "Enshrouded files (*.ksd *.ksd.backup-* *.ensbase);;All files (*)"
 PACKAGE_SUFFIX = ".ensbase"
-PACKAGE_FILTER = f"Enshrouded base packages (*{PACKAGE_SUFFIX})"
+SOURCE_FILES = ((msg("Enshrouded files"), "*.ksd *.ksd.backup-* *.ensbase"), (msg("All files"), "*"))
+WORLD_FILES = ((msg("Enshrouded world saves"), "world*.ksd world*.ksd.backup-*"),
+               (msg("Other save filenames"), "*.ksd *.ksd.backup-*"), (msg("All files"), "*"))
+PACKAGE_FILES = ((msg("Enshrouded base packages"), f"*{PACKAGE_SUFFIX}"),)
+
+
+def file_filters(filters):
+    return ";;".join(f"{render(caption)} ({patterns})" for caption, patterns in filters)
+
+
+def altar_count(count):
+    return msg("{count} altar", count=count) if count == 1 else msg("{count} altars", count=count)
+
+
+def stack_count(count):
+    return msg("{count} stack", count=count) if count == 1 else msg("{count} stacks", count=count)
+
+
+def chest_stacks(count):
+    return (msg("{count} chest stack", count=count) if count == 1
+            else msg("{count} chest stacks", count=count))
+
+
+def workstation_stacks(count):
+    return (msg("{count} workstation stack", count=count) if count == 1
+            else msg("{count} workstation stacks", count=count))
+
+
+def crop_count(count):
+    return (msg("{count} planted crop", count=count) if count == 1
+            else msg("{count} planted crops", count=count))
+
+
+class PackageAlreadyExists(FileExistsError):
+    pass
+
+
+PROBLEM_MESSAGES = {message.source: message for message in (
+    msg("This save has no supported world object data for base export."),
+    msg("This world save format is unsupported for base export."),
+    msg("This save uses multiple world object sections, which base export does not support."),
+    msg("Older world save format. Load and save a copy in Enshrouded 1.0, "
+        "then select the upgraded save to export its base."),
+    msg("Select a complete base package created with export-base."),
+    msg("A voxel-only package lacks the altar entity and placed objects. Use export-base."),
+    msg("Cannot verify destination altar knowledge for this import"),
+    msg("An incoming altar name or sign conflicts with text in the destination world."),
+    msg("This package contains an animal outside the supported livestock and fish records."),
+    msg("The imported chests need more free slots to store the quest pieces without completing their displays."),
+    msg("Destination has an overlapping claim or duplicate altar GUID"),
+    msg("The destination changed since preview. Select it again to refresh."),
+    msg("The destination changed while the import was being prepared."),
+    msg("Not an SV2C save"), msg("Save is shorter than the SV2C header"),
+    msg("Legacy KSC1 saves are not supported by this parser"),
+    msg("Unsupported base package version"), msg("Unsupported voxel package version"),
+)}
+
+PROBLEM_PATTERNS = (
+    (r"Could not verify the altar limit at Flame level (?P<level>\d+)\.",
+     msg("Could not verify the altar limit at Flame level {level}.")),
+    (r"Altar limit exceeded\. This would use (?P<used>\d+) of (?P<limit>\d+) altar slots at Flame level (?P<level>\d+)\.",
+     msg("Altar limit exceeded. This would use {used} of {limit} altar slots at Flame level {level}.")),
+    (r"Could not verify the water dispenser limit at Flame level (?P<level>\d+)\.",
+     msg("Could not verify the water dispenser limit at Flame level {level}.")),
+    (r"Water dispenser limit exceeded\. This would use (?P<used>\d+) of (?P<limit>\d+) dispensers at Flame level (?P<level>\d+)\.",
+     msg("Water dispenser limit exceeded. This would use {used} of {limit} dispensers at Flame level {level}.")),
+    (r"Animal limit exceeded\. This would use (?P<used>\d+) of (?P<limit>\d+) animal slots\.",
+     msg("Animal limit exceeded. This would use {used} of {limit} animal slots.")),
+    (r"Could not fit (?P<added>\d+) more factories within the world limit of (?P<limit>\d+)\. "
+     r"The save has (?P<used>\d+) matching factory records\.",
+     msg("Workstation limit exceeded. This world has {used} and allows {limit}. The base would add {added}.")),
+    (r"Could not verify the water dispenser count\. (?P<detail>.+)",
+     msg("Could not verify the water dispenser count. {detail}")),
+    (r"Could not verify the animal count\. (?P<detail>.+)",
+     msg("Could not verify the animal count. {detail}")),
+    (r"The destination changed during import\. Backup saved as (?P<file>.+)\.",
+     msg("The destination changed during import. Backup saved as {file}.")),
+    (r"Another import is using this save, or an interrupted import left (?P<file>.+)\.",
+     msg("Another import is using this save, or an interrupted import left {file}.")),
+    (r"Invalid transfer package: (?P<detail>.+)", msg("Invalid transfer package: {detail}")),
+)
+
+
+def problem_text(error):
+    if isinstance(error, Message):
+        return error
+    if isinstance(error, PackageAlreadyExists):
+        return msg("{file} already exists. Choose a different filename.", file=str(error))
+    detail = str(error)
+    if detail in PROBLEM_MESSAGES:
+        return PROBLEM_MESSAGES[detail]
+    for pattern, message in PROBLEM_PATTERNS:
+        if match := re.fullmatch(pattern, detail):
+            return Message(message.source, match.groupdict())
+    return msg("Could not complete the operation. Details: {detail}", detail=detail)
+
+
+KNOWLEDGE_LABELS = {
+    689544339: msg("First altar placed"),
+    795779426: msg("First altar journal entry"),
+    1386438607: msg("Altar level 1 or higher"),
+    2296634838: msg("Two or more altars"),
+    1431313596: msg("Altar level 2 or higher"),
+    1398506791: msg("Flame upgrade journal hint"),
+    2379528167: msg("Altar level 3 or higher"),
+    2448438508: msg("Altar level 4"),
+}
+DISPLAY_NAMES = {message.source: message for message in (
+    msg("Alchemist wall hanging"), msg("Drak relief"), msg("Pikemead statue"),
+)}
 
 
 def windows_saved_games() -> Path:
@@ -142,7 +247,8 @@ def world_start_directory(previous: Path | None) -> Path:
 
 
 def label(text="", role="", *, wrap=False):
-    widget = QLabel(text)
+    widget = QLabel()
+    localized(widget, text)
     widget.setTextFormat(Qt.TextFormat.PlainText)
     widget.setWordWrap(wrap)
     if role:
@@ -150,24 +256,30 @@ def label(text="", role="", *, wrap=False):
     return widget
 
 
+def button(text):
+    widget = QPushButton()
+    localized(widget, text)
+    return widget
+
+
 def file_field(layout, title, action):
-    layout.addWidget(label(title, "fieldCaption"))
+    layout.addWidget(label(title, "fieldCaption", wrap=True))
     row = QHBoxLayout()
     row.setSpacing(7)
     field = QLineEdit()
     field.setReadOnly(True)
-    field.setPlaceholderText("No file selected")
-    field.setAccessibleName(title)
+    localized(field, msg("No file selected"), "setPlaceholderText")
+    localized(field, title, "setAccessibleName")
     row.addWidget(field, 1)
-    button = QPushButton("Browse…")
-    button.setAccessibleName(f"Browse for {title.lower()}")
-    button.clicked.connect(action)
-    row.addWidget(button)
+    browse = button(msg("Browse…"))
+    localized(browse, msg("Browse for {file}", file=title), "setAccessibleName")
+    browse.clicked.connect(action)
+    row.addWidget(browse)
     layout.addLayout(row)
     hint = label("", "muted", wrap=True)
     hint.hide()
     layout.addWidget(hint)
-    return field, button, hint
+    return field, browse, hint
 
 
 def show_file(field, path):
@@ -181,7 +293,7 @@ def show_world(field, hint, path, world):
     if name:
         field.setText(name)
     filename = f"{path.name} · " if name else ""
-    hint.setText(f"{filename}{count} altar{'s' if count != 1 else ''}")
+    localized(hint, JoinedText("", (filename, altar_count(count))))
     hint.show()
 
 
@@ -235,18 +347,7 @@ def flame_icon() -> QIcon:
     return icon
 
 
-class AltarPicker(QComboBox):
-    def set_altars(self, altars):
-        self.blockSignals(True)
-        self.clear()
-        if len(altars) != 1:
-            self.addItem("Select a base" if altars else "No bases in this save")
-        for altar in altars:
-            name = altar.display_name or altar.section.name
-            level = altar.level if altar.level is not None else "unknown"
-            self.addItem(f"{name}  ·  Level {level}", altar)
-        self.blockSignals(False)
-
+class Picker(QComboBox):
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)
@@ -257,6 +358,36 @@ class AltarPicker(QComboBox):
         painter.drawLine(x, y + 2, x + 4, y - 2)
 
 
+class AltarPicker(Picker):
+    def __init__(self):
+        super().__init__()
+        self.item_labels = []
+
+    def set_item_label(self, text):
+        self.set_altars(())
+        self.item_labels[0] = text
+        self.retranslate_items()
+
+    def set_altars(self, altars):
+        self.blockSignals(True)
+        self.clear()
+        self.item_labels.clear()
+        if len(altars) != 1:
+            self.item_labels.append(msg("Select a base") if altars else msg("No bases in this save"))
+            self.addItem(render(self.item_labels[-1]))
+        for altar in altars:
+            name = altar.display_name or altar.section.name
+            level = altar.level if altar.level is not None else msg("unknown")
+            self.item_labels.append(msg("{name}  ·  Level {level}", name=name, level=level))
+            self.addItem(render(self.item_labels[-1]), altar)
+        self.blockSignals(False)
+
+    def retranslate_items(self):
+        self.blockSignals(True)
+        for index, text in enumerate(self.item_labels):
+            self.setItemText(index, render(text))
+        self.blockSignals(False)
+
 class ExtrasSwitch(QCheckBox):
     TRACK_WIDTH = 40
     TRACK_HEIGHT = 18
@@ -264,10 +395,16 @@ class ExtrasSwitch(QCheckBox):
     TEXT_FLAGS = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap
 
     def __init__(self, text):
-        super().__init__(text)
+        super().__init__()
         policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         policy.setHeightForWidth(True)
         self.setSizePolicy(policy)
+        localized(self, text)
+
+    def setText(self, text):
+        super().setText(text)
+        if self.isVisible():
+            self.setMinimumHeight(self.heightForWidth(self.width()))
 
     def sizeHint(self):
         metrics = self.fontMetrics()
@@ -324,7 +461,8 @@ class ExtrasSwitch(QCheckBox):
         painter.setPen(QColor(ink))
         thumb_area = diameter + inset + 2
         state_label = track.adjusted(2, 0, -thumb_area, 0) if checked else track.adjusted(thumb_area, 0, -2, 0)
-        painter.drawText(state_label, Qt.AlignmentFlag.AlignCenter, "On" if checked else "Off")
+        painter.drawText(state_label, Qt.AlignmentFlag.AlignCenter,
+                         render(msg("On") if checked else msg("Off")))
 
         painter.setFont(self.font())
         painter.setPen(QColor("#f0eee7" if enabled else "#9ca7a7"))
@@ -343,10 +481,10 @@ class Task(QThread):
         try:
             self.result = self.operation()
         except (OSError, SaveFormatError, DependencyUnavailable) as exc:
-            self.error = str(exc)
+            self.error = exc
         except Exception:
             logging.exception("Unexpected base transfer error")
-            self.error = "An unexpected error stopped the operation. See the terminal for details."
+            self.error = msg("An unexpected error stopped the operation. See the terminal for details.")
 
 
 class SaveFormatNote(QLabel):
@@ -380,13 +518,13 @@ class ExportView(QWidget):
         inputs_layout = QVBoxLayout(inputs)
         inputs_layout.setContentsMargins(19, 18, 19, 21)
         inputs_layout.setSpacing(12)
-        inputs_layout.addWidget(label("Select a base", "panelTitle"))
+        inputs_layout.addWidget(label(msg("Select a base"), "panelTitle"))
         self.world_field, self.world_button, self.world_hint = file_field(
-            inputs_layout, "World save", self._choose_world)
-        inputs_layout.addWidget(label("Base", "fieldCaption"))
+            inputs_layout, msg("World save"), self._choose_world)
+        inputs_layout.addWidget(label(msg("Base"), "fieldCaption"))
         self.altar_picker = AltarPicker()
-        self.altar_picker.setAccessibleName("Base to export")
-        self.altar_picker.addItem("Choose a world save first")
+        localized(self.altar_picker, msg("Base to export"), "setAccessibleName")
+        self.altar_picker.set_item_label(msg("Choose a world save first"))
         self.altar_picker.currentIndexChanged.connect(self._selection_changed)
         inputs_layout.addWidget(self.altar_picker)
         panels.addWidget(inputs, 0, Qt.AlignmentFlag.AlignTop)
@@ -396,7 +534,7 @@ class ExportView(QWidget):
         options_layout = QVBoxLayout(options)
         options_layout.setContentsMargins(22, 17, 22, 19)
         options_layout.setSpacing(13)
-        self.save_format_heading = label("Older world save format", "panelTitle")
+        self.save_format_heading = label(msg("Older world save format"), "panelTitle")
         self.save_format_heading.hide()
         options_layout.addWidget(self.save_format_heading)
         self.save_format_note = SaveFormatNote()
@@ -408,18 +546,18 @@ class ExportView(QWidget):
         extras_layout = QVBoxLayout(self.export_options)
         extras_layout.setContentsMargins(0, 0, 0, 0)
         extras_layout.setSpacing(13)
-        extras_layout.addWidget(label("Export options", "panelTitle"))
-        extras_layout.addWidget(label("Base packages are for Enshrouded 1.0 world saves.", "muted", wrap=True))
+        extras_layout.addWidget(label(msg("Export options"), "panelTitle"))
+        extras_layout.addWidget(label(msg("Base packages are for Enshrouded 1.0 world saves."), "muted", wrap=True))
         extras_layout.addWidget(divider())
-        self.export_chest_contents = ExtrasSwitch("Include chest contents")
+        self.export_chest_contents = ExtrasSwitch(msg("Include chest contents"))
         extras_layout.addWidget(self.export_chest_contents)
-        self.export_workstation_contents = ExtrasSwitch("Include workstation contents")
-        self.export_workstation_contents.setToolTip("Transfers stored items. Crafting queues are cleared.")
+        self.export_workstation_contents = ExtrasSwitch(msg("Include workstation contents"))
+        localized(self.export_workstation_contents, msg("Transfers stored items. Crafting queues are cleared."), "setToolTip")
         extras_layout.addWidget(self.export_workstation_contents)
-        self.export_animals = ExtrasSwitch("Include livestock and released fish")
-        self.export_animals.setToolTip("Includes farm animals and fish released into ponds inside the build area.")
+        self.export_animals = ExtrasSwitch(msg("Include livestock and released fish"))
+        localized(self.export_animals, msg("Includes farm animals and fish released into ponds inside the build area."), "setToolTip")
         extras_layout.addWidget(self.export_animals)
-        self.export_crops = ExtrasSwitch("Include planted crops")
+        self.export_crops = ExtrasSwitch(msg("Include planted crops"))
         extras_layout.addWidget(self.export_crops)
         options_layout.addWidget(self.export_options)
         right_column = QVBoxLayout()
@@ -428,15 +566,15 @@ class ExportView(QWidget):
         panels.addLayout(right_column, 1)
         layout.addLayout(panels, 1)
         layout.addWidget(divider())
-        self.status = label("Packages are saved in Base Builds by default.", "footerStatus", wrap=True)
+        self.status = label(msg("Packages are saved in Base Builds by default."), "footerStatus", wrap=True)
 
         actions = QHBoxLayout()
         actions.addWidget(self.status, 1)
-        self.folder_button = QPushButton("Open export folder")
+        self.folder_button = button(msg("Open export folder"))
         self.folder_button.clicked.connect(self._open_output_folder)
         self.folder_button.hide()
         actions.addWidget(self.folder_button)
-        self.export_button = QPushButton("Export base…")
+        self.export_button = button(msg("Export base…"))
         self.export_button.setObjectName("primary")
         self.export_button.setMinimumWidth(175)
         self.export_button.clicked.connect(self._save_package)
@@ -446,7 +584,8 @@ class ExportView(QWidget):
 
     def _choose_world(self):
         start = world_start_directory(self._world_path)
-        filename, _ = QFileDialog.getOpenFileName(self, "Select world to export from", str(start), SAVE_FILTER)
+        filename, _ = QFileDialog.getOpenFileName(self, render(msg("Select world to export from")),
+                                                 str(start), file_filters(WORLD_FILES))
         if not filename:
             return
         path = Path(filename)
@@ -457,25 +596,25 @@ class ExportView(QWidget):
         self.save_format_heading.hide()
         self.save_format_note.hide()
         self.export_options.show()
-        self.altar_picker.set_altars(())
-        self.altar_picker.setItemText(0, "Reading world…")
-        self._run("Reading world save…", lambda: read_world(path), self._show_world)
+        self.altar_picker.set_item_label(msg("Reading world…"))
+        self._run(msg("Reading world save…"), lambda: read_world(path), self._show_world)
 
     def _show_world(self, world):
         self._world = world
         show_world(self.world_field, self.world_hint, self._world_path, world)
         older_world = is_older_world_format(world)
         if older_world:
-            note = (
+            note = msg(
                 "1. To keep the old version of this world, make a backup copy of the entire save folder first.\n\n"
                 "2. Open this world in Enshrouded 1.0 and enter it with your character. "
                 "Return to the main menu to save it in the 1.0 format.\n\n"
                 "3. Come back here, click Browse, and select the updated world save. Then choose the base to export."
             )
         else:
-            note = base_export_blocker(world)
+            blocker = base_export_blocker(world)
+            note = problem_text(blocker) if blocker else ""
         self.save_format_heading.setVisible(older_world)
-        self.save_format_note.setText(note or "")
+        localized(self.save_format_note, note)
         self.save_format_note.setVisible(bool(note))
         self.export_options.setVisible(not older_world)
         self.altar_picker.set_altars(world.altars)
@@ -486,7 +625,7 @@ class ExportView(QWidget):
         self.export_workstation_contents.setChecked(False)
         self.export_animals.setChecked(False)
         self.export_crops.setChecked(False)
-        self._message("Packages are saved in Base Builds by default.")
+        self._message(msg("Packages are saved in Base Builds by default."))
         self._update_inputs()
 
     def _save_package(self):
@@ -498,10 +637,10 @@ class ExportView(QWidget):
             BASE_BUILDS_DIR.mkdir(exist_ok=True)
             suggested = available_package_path(altar.display_name or altar.section.name)
         except OSError as exc:
-            self._message(f"Could not open Base Builds. {exc}", "blocked")
+            self._message(msg("Could not open Base Builds. {detail}", detail=str(exc)), "blocked")
             return
         filename, _ = QFileDialog.getSaveFileName(
-            self, "Save base package", str(suggested), PACKAGE_FILTER,
+            self, render(msg("Save base package")), str(suggested), file_filters(PACKAGE_FILES),
             options=QFileDialog.Option.DontConfirmOverwrite,
         )
         if not filename:
@@ -520,29 +659,30 @@ class ExportView(QWidget):
                                       include_animals=include_animals, include_crops=include_crops,
                                       include_workstation_contents=include_workstation_contents)
             except FileExistsError as exc:
-                raise SaveFormatError(f"{path.name} already exists. Choose a different filename.") from exc
+                raise PackageAlreadyExists(path.name) from exc
             return path, package
 
-        self._run("Exporting base…", write, self._show_saved_package)
+        self._run(msg("Exporting base…"), write, self._show_saved_package)
 
     def _show_saved_package(self, result):
         path, package = result
         self._output = path
         extras = []
         if self.export_chest_contents.isChecked():
-            extras.append(f"{package.chest_stack_count} chest stacks" if package.chest_stack_count
-                          else "no chest items found")
+            extras.append(chest_stacks(package.chest_stack_count) if package.chest_stack_count
+                          else msg("no chest items found"))
         if self.export_workstation_contents.isChecked():
-            extras.append(f"{package.workstation_stack_count} workstation stacks" if package.workstation_stack_count
-                          else "no workstation items found")
+            extras.append(workstation_stacks(package.workstation_stack_count) if package.workstation_stack_count
+                          else msg("no workstation items found"))
         if self.export_animals.isChecked():
-            extras.append(f"{package.animal_count} livestock and fish" if package.animal_count
-                          else "no livestock or released fish found")
+            extras.append(msg("{count} livestock and fish", count=package.animal_count) if package.animal_count
+                          else msg("no livestock or released fish found"))
         if self.export_crops.isChecked():
-            extras.append(f"{package.crop_count} planted crops" if package.crop_count else "no planted crops found")
-        summary = f" · {' · '.join(extras)}" if extras else "."
-        self._message(f"Saved {path.name}{summary}", "ready")
-        self.status.setToolTip(str(path))
+            extras.append(crop_count(package.crop_count) if package.crop_count else msg("no planted crops found"))
+        summary = (JoinedText(" · ", (msg("Saved {file}", file=path.name), *extras)) if extras
+                   else msg("Saved {file}.", file=path.name))
+        self._message(summary, "ready")
+        localized(self.status, str(path), "setToolTip")
         self.folder_button.show()
 
     def _open_output_folder(self):
@@ -558,8 +698,8 @@ class ExportView(QWidget):
             self._task = None
             if task.error:
                 if self._world is None:
-                    self.altar_picker.setItemText(0, "Choose a world save")
-                self._message(task.error, "blocked")
+                    self.altar_picker.set_item_label(msg("Choose a world save"))
+                self._message(problem_text(task.error), "blocked")
             else:
                 success(task.result)
             self._update_inputs()
@@ -569,8 +709,8 @@ class ExportView(QWidget):
         task.start()
 
     def _message(self, text, color="neutral"):
-        self.status.setText(text)
-        self.status.setToolTip("")
+        localized(self.status, text)
+        localized(self.status, "", "setToolTip")
         tone(self.status, color)
 
     def _update_inputs(self):
@@ -587,8 +727,9 @@ class ExportView(QWidget):
 
 
 class TransferWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, language=None):
         super().__init__()
+        self.language = language if language is not None else UiLanguage(APP_ROOT)
         self.setWindowTitle("Enshrouded Base Transfer")
         icon = flame_icon()
         QApplication.setWindowIcon(icon)
@@ -621,8 +762,17 @@ class TransferWindow(QMainWindow):
         heading = QVBoxLayout()
         heading.setSpacing(2)
         heading.addWidget(label("Enshrouded Base Transfer", "title"))
-        heading.addWidget(label("Export bases and import them into world saves", "subtitle"))
+        heading.addWidget(label(msg("Export bases and import them into world saves"), "subtitle", wrap=True))
         header.addLayout(heading, 1)
+        self.language_picker = Picker()
+        self.language_picker.setMinimumWidth(116)
+        localized(self.language_picker, msg("Interface language"), "setAccessibleName")
+        localized(self.language_picker, msg("Interface language"), "setToolTip")
+        for code, name in LANGUAGES.items():
+            self.language_picker.addItem(name, code)
+        self.language_picker.setCurrentIndex(self.language_picker.findData(self.language.code))
+        self.language_picker.currentIndexChanged.connect(self._change_language)
+        header.addWidget(self.language_picker, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(header)
         layout.addSpacing(12)
         layout.addWidget(divider())
@@ -633,9 +783,9 @@ class TransferWindow(QMainWindow):
         self.tabs.tabBar().setDrawBase(False)
         layout.addWidget(self.tabs, 1)
         import_view = QWidget()
-        self.tabs.addTab(import_view, "Import")
+        self.tabs.addTab(import_view, render(msg("Import")))
         self.export_view = ExportView()
-        self.tabs.addTab(self.export_view, "Export")
+        self.tabs.addTab(self.export_view, render(msg("Export")))
         layout = QVBoxLayout(import_view)
         layout.setContentsMargins(0, 7, 0, 0)
         layout.setSpacing(11)
@@ -656,16 +806,34 @@ class TransferWindow(QMainWindow):
         footer = QHBoxLayout()
         self.footer_status = label("", "footerStatus", wrap=True)
         footer.addWidget(self.footer_status, 1)
-        self.folder_button = QPushButton("Open save folder")
+        self.folder_button = button(msg("Open save folder"))
         self.folder_button.setVisible(False)
         self.folder_button.clicked.connect(self._open_output_folder)
         footer.addWidget(self.folder_button)
-        self.import_button = QPushButton("Import base…")
+        self.import_button = button(msg("Import base…"))
         self.import_button.setObjectName("primary")
         self.import_button.setMinimumWidth(175)
         self.import_button.clicked.connect(self._confirm_import)
         footer.addWidget(self.import_button)
         layout.addLayout(footer)
+
+    def _change_language(self, index):
+        if not self.language.select(self.language_picker.itemData(index)):
+            self.language_picker.blockSignals(True)
+            self.language_picker.setCurrentIndex(self.language_picker.findData(self.language.code))
+            self.language_picker.blockSignals(False)
+            self._message(msg("Could not load the selected language."), "blocked")
+            return
+        retranslate_widgets(self)
+        self.tabs.setTabText(0, render(msg("Import")))
+        self.tabs.setTabText(1, render(msg("Export")))
+        self.altar_picker.retranslate_items()
+        self.export_view.altar_picker.retranslate_items()
+        self._knowledge_headers()
+        if self._plan is not None:
+            self._show_knowledge(self._plan["predicted_altar_knowledge_additions"])
+        for switch in self.findChildren(ExtrasSwitch):
+            switch.update()
 
     def _build_inputs(self):
         frame = QFrame()
@@ -674,15 +842,15 @@ class TransferWindow(QMainWindow):
         layout = QVBoxLayout(frame)
         layout.setContentsMargins(19, 14, 19, 14)
         layout.setSpacing(6)
-        layout.addWidget(label("Select files", "panelTitle"))
+        layout.addWidget(label(msg("Select files"), "panelTitle"))
 
         self.source_field, self.source_button, self.source_hint = file_field(
-            layout, "Source save or base package", self._choose_source)
-        self.altar_label = label("Flame altar", "fieldCaption")
+            layout, msg("Source save or base package"), self._choose_source)
+        self.altar_label = label(msg("Flame altar"), "fieldCaption")
         self.altar_label.hide()
         layout.addWidget(self.altar_label)
         self.altar_picker = AltarPicker()
-        self.altar_picker.setAccessibleName("Flame altar")
+        localized(self.altar_picker, msg("Flame altar"), "setAccessibleName")
         self.altar_picker.currentIndexChanged.connect(self._refresh_preview)
         self.altar_picker.hide()
         layout.addWidget(self.altar_picker)
@@ -690,7 +858,7 @@ class TransferWindow(QMainWindow):
         layout.addWidget(divider())
         layout.addSpacing(layout.spacing())
         self.destination_field, self.destination_button, self.destination_hint = file_field(
-            layout, "Destination world save", self._choose_destination)
+            layout, msg("Destination world save"), self._choose_destination)
         self.import_extras_divider = QWidget()
         self.import_extras_divider.setObjectName("importExtrasDivider")
         extras_divider_layout = QVBoxLayout(self.import_extras_divider)
@@ -698,20 +866,20 @@ class TransferWindow(QMainWindow):
         extras_divider_layout.addWidget(divider())
         self.import_extras_divider.hide()
         layout.addWidget(self.import_extras_divider)
-        self.import_chest_contents = ExtrasSwitch("Bring chest contents")
+        self.import_chest_contents = ExtrasSwitch(msg("Bring chest contents"))
         self.import_chest_contents.hide()
         self.import_chest_contents.toggled.connect(self._refresh_preview)
         layout.addWidget(self.import_chest_contents)
-        self.import_workstation_contents = ExtrasSwitch("Bring workstation contents")
-        self.import_workstation_contents.setToolTip("Transfers stored items. Crafting queues are cleared.")
+        self.import_workstation_contents = ExtrasSwitch(msg("Bring workstation contents"))
+        localized(self.import_workstation_contents, msg("Transfers stored items. Crafting queues are cleared."), "setToolTip")
         self.import_workstation_contents.hide()
         self.import_workstation_contents.toggled.connect(self._refresh_preview)
         layout.addWidget(self.import_workstation_contents)
-        self.import_animals = ExtrasSwitch("Bring livestock and released fish")
+        self.import_animals = ExtrasSwitch(msg("Bring livestock and released fish"))
         self.import_animals.hide()
         self.import_animals.toggled.connect(self._refresh_preview)
         layout.addWidget(self.import_animals)
-        self.import_crops = ExtrasSwitch("Bring planted crops")
+        self.import_crops = ExtrasSwitch(msg("Bring planted crops"))
         self.import_crops.hide()
         self.import_crops.toggled.connect(self._refresh_preview)
         layout.addWidget(self.import_crops)
@@ -724,7 +892,7 @@ class TransferWindow(QMainWindow):
         layout.setContentsMargins(22, 17, 22, 19)
         layout.setSpacing(11)
         heading = QHBoxLayout()
-        heading.addWidget(label("Import preview", "panelTitle"), 1)
+        heading.addWidget(label(msg("Import preview"), "panelTitle", wrap=True), 1)
         self.badge = label("", "badge")
         heading.addWidget(self.badge)
         layout.addLayout(heading)
@@ -732,13 +900,13 @@ class TransferWindow(QMainWindow):
 
         self.claim_details = label("", "sectionTitle", wrap=True)
         layout.addWidget(self.claim_details)
-        self.coordinate_line = label("", "muted")
+        self.coordinate_line = label("", "muted", wrap=True)
         self.coordinate_line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.coordinate_line)
         layout.addSpacing(1)
 
         layout.addWidget(divider())
-        layout.addWidget(label("Destination checks", "sectionTitle"))
+        layout.addWidget(label(msg("Destination checks"), "sectionTitle"))
         self.check_rows = QWidget()
         self.check_rows.setObjectName("checkRows")
         rows = QGridLayout(self.check_rows)
@@ -748,16 +916,21 @@ class TransferWindow(QMainWindow):
         rows.setColumnStretch(1, 1)
         self.check_captions = {}
         self.check_values = {}
-        for row, name in enumerate(("Placement", "Altar slots", "Altar levels", "Water dispensers",
-                                    "Factories", "Animals and fish")):
-            caption = label(name, "checkName")
+        captions = {
+            "Placement": msg("Placement"), "Altar slots": msg("Altar slots"),
+            "Altar levels": msg("Altar levels"), "Water dispensers": msg("Water dispensers"),
+            "Factories": msg("Factories"), "Animals and fish": msg("Animals and fish"),
+        }
+        for row, (name, heading) in enumerate(captions.items()):
+            caption = label(heading, "checkName", wrap=True)
+            caption.setMaximumWidth(145)
             rows.addWidget(caption, row, 0, Qt.AlignmentFlag.AlignTop)
             value = label("", "checkValue", wrap=True)
-            value.setAccessibleName(name)
+            localized(value, heading, "setAccessibleName")
             rows.addWidget(value, row, 1)
             self.check_captions[name] = caption
             self.check_values[name] = value
-        self.check_values["Altar levels"].setToolTip("An altar's level determines its protected build area.")
+        localized(self.check_values["Altar levels"], msg("An altar's level determines its protected build area."), "setToolTip")
         layout.addWidget(self.check_rows)
         self.checks = label("", "checks", wrap=True)
         layout.addWidget(self.checks)
@@ -766,12 +939,12 @@ class TransferWindow(QMainWindow):
         layout.addWidget(self.storage)
         layout.addWidget(divider())
 
-        layout.addWidget(label("Expected altar knowledge on load", "sectionTitle"))
+        layout.addWidget(label(msg("Expected altar knowledge on load"), "sectionTitle", wrap=True))
         self.knowledge_hint = label("", "muted", wrap=True)
         layout.addWidget(self.knowledge_hint)
         self.knowledge_table = QTableWidget(0, 2)
-        self.knowledge_table.setAccessibleName("Expected altar knowledge entries")
-        self.knowledge_table.setHorizontalHeaderLabels(["Entry", "Knowledge ID"])
+        localized(self.knowledge_table, msg("Expected altar knowledge entries"), "setAccessibleName")
+        self._knowledge_headers()
         self.knowledge_table.verticalHeader().hide()
         self.knowledge_table.verticalHeader().setDefaultSectionSize(30)
         columns = self.knowledge_table.horizontalHeader()
@@ -783,8 +956,18 @@ class TransferWindow(QMainWindow):
         self.knowledge_table.setShowGrid(False)
         self.knowledge_table.setAlternatingRowColors(True)
         self.knowledge_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        columns.sectionResized.connect(self._fit_knowledge_table)
         layout.addWidget(self.knowledge_table)
         return frame
+
+    def _knowledge_headers(self):
+        self.knowledge_table.setHorizontalHeaderLabels([render(msg("Entry")), render(msg("Knowledge ID"))])
+
+    def _fit_knowledge_table(self):
+        table = self.knowledge_table
+        if table.rowCount():
+            table.resizeRowsToContents()
+            table.setFixedHeight(table.horizontalHeader().sizeHint().height() + table.verticalHeader().length() + 3)
 
     def _choose_source(self):
         try:
@@ -792,13 +975,15 @@ class TransferWindow(QMainWindow):
             start = BASE_BUILDS_DIR
         except OSError:
             start = Path.home()
-        filename, _ = QFileDialog.getOpenFileName(self, "Select source", str(start), SOURCE_FILTER)
+        filename, _ = QFileDialog.getOpenFileName(self, render(msg("Select source")), str(start),
+                                                 file_filters(SOURCE_FILES))
         if filename:
             self.load_source(Path(filename))
 
     def _choose_destination(self):
         start = world_start_directory(self._destination_path)
-        filename, _ = QFileDialog.getOpenFileName(self, "Select destination save", str(start), SAVE_FILTER)
+        filename, _ = QFileDialog.getOpenFileName(self, render(msg("Select destination save")),
+                                                 str(start), file_filters(WORLD_FILES))
         if filename:
             self.load_destination(Path(filename))
 
@@ -818,9 +1003,7 @@ class TransferWindow(QMainWindow):
         self.source_hint.hide()
         self.altar_label.hide()
         self.altar_picker.hide()
-        self.altar_picker.blockSignals(True)
-        self.altar_picker.clear()
-        self.altar_picker.blockSignals(False)
+        self.altar_picker.set_altars(())
         self._refresh_preview()
 
         def read_source():
@@ -836,24 +1019,25 @@ class TransferWindow(QMainWindow):
                 self._source_package = source
                 altars = (source.altar,)
                 if source.chest_stack_count:
-                    self.import_chest_contents.setText(f"Bring chest contents ({source.chest_stack_count} stacks)")
+                    localized(self.import_chest_contents, msg(
+                        "Bring chest contents ({count})", count=stack_count(source.chest_stack_count)))
                     self.import_chest_contents.show()
                 if source.workstation_stack_count:
-                    self.import_workstation_contents.setText(
-                        f"Bring workstation contents ({source.workstation_stack_count} stacks)")
+                    localized(self.import_workstation_contents, msg(
+                        "Bring workstation contents ({count})", count=stack_count(source.workstation_stack_count)))
                     self.import_workstation_contents.show()
                 if source.animal_count:
-                    self.import_animals.setText(f"Bring livestock and fish ({source.animal_count})")
+                    localized(self.import_animals, msg("Bring livestock and fish ({count})", count=source.animal_count))
                     self.import_animals.show()
                 if source.crop_count:
-                    self.import_crops.setText(f"Bring planted crops ({source.crop_count})")
+                    localized(self.import_crops, msg("Bring planted crops ({count})", count=source.crop_count))
                     self.import_crops.show()
                 self.import_extras_divider.setVisible(any(not option.isHidden() for option in options))
             else:
                 self._source_world = source
                 altars = source.altars
                 count = len(altars)
-                self.source_hint.setText(f"{source.name} · {count} altar{'s' if count != 1 else ''}")
+                localized(self.source_hint, JoinedText(" · ", (source.name, altar_count(count))))
                 self.source_hint.show()
             self.altar_picker.set_altars(altars)
             choose_altar = len(altars) > 1
@@ -863,7 +1047,7 @@ class TransferWindow(QMainWindow):
             if destination is not None:
                 self.load_destination(destination)
 
-        self._run("Reading source…", read_source, loaded, self.source_hint)
+        self._run(msg("Reading source…"), read_source, loaded, self.source_hint)
 
     def load_destination(self, path: Path):
         if self._task is not None:
@@ -879,7 +1063,7 @@ class TransferWindow(QMainWindow):
             show_world(self.destination_field, self.destination_hint, path, world)
             self._refresh_preview()
 
-        self._run("Reading destination…", lambda: read_world(path), loaded, self.destination_hint)
+        self._run(msg("Reading destination…"), lambda: read_world(path), loaded, self.destination_hint)
 
     def _refresh_preview(self):
         self._package = self._plan = None
@@ -899,21 +1083,23 @@ class TransferWindow(QMainWindow):
         destination = self._destination
         if altar:
             dimensions = " × ".join(f"{edge:g}" for edge in altar.dimensions_metres)
-            self.claim_details.setText(f"{altar.display_name or altar.section.name}  ·  "
-                                       f"Altar level {altar.level or 'unknown'}  ·  {dimensions} m")
+            localized(self.claim_details, msg(
+                "{name}  ·  Altar level {level}  ·  {dimensions} m", name=altar.display_name or altar.section.name,
+                level=altar.level or msg("unknown"), dimensions=dimensions))
             xyz = ", ".join(f"{value:g}" for value in altar.centre_metres)
-            self.coordinate_line.setText(f"Placement coordinates (X, Y, Z)  ·  {xyz} m")
-            self.coordinate_line.setToolTip(f"Voxel bounds {altar.minimum_voxels} to {altar.maximum_voxels}")
+            localized(self.coordinate_line, msg("Placement coordinates (X, Y, Z)  ·  {xyz} m", xyz=xyz))
+            localized(self.coordinate_line, msg("Voxel bounds {minimum} to {maximum}",
+                      minimum=altar.minimum_voxels, maximum=altar.maximum_voxels), "setToolTip")
             self.coordinate_line.show()
         else:
-            self.claim_details.setText("Select an altar to see the base size and location.")
+            localized(self.claim_details, msg("Select an altar to see the base size and location."))
             self.coordinate_line.hide()
         self._update_inputs()
         if altar is None or destination is None:
-            self._status("Select files", "neutral")
-            self.checks.setText("Select a source altar and a destination save to check for conflicts.")
+            self._status(msg("Select files"), "neutral")
+            localized(self.checks, msg("Select a source altar and a destination save to check for conflicts."))
             tone(self.checks, "neutral")
-            self._message("Choose a base and the world where you want to add it.")
+            self._message(msg("Choose a base and the world where you want to add it."))
             return
 
         def prepare():
@@ -930,10 +1116,10 @@ class TransferWindow(QMainWindow):
                                              include_animals=include_animals, include_crops=include_crops,
                                              include_workstation_contents=include_workstation_contents)
 
-        self._status("Checking saves", "neutral")
-        self.checks.setText("Checking where the base fits and whether an altar slot is free…")
+        self._status(msg("Checking saves"), "neutral")
+        localized(self.checks, msg("Checking where the base fits and whether an altar slot is free…"))
         tone(self.checks, "neutral")
-        self._run("Preparing preview…", prepare, self._show_plan, self.checks)
+        self._run(msg("Preparing preview…"), prepare, self._show_plan, self.checks)
 
     def _show_plan(self, preview):
         self._package, self._plan = preview
@@ -943,23 +1129,25 @@ class TransferWindow(QMainWindow):
             name = conflict["display_name"] or conflict["section"]
             reasons = conflict["reasons"]
             if "duplicate_altar_guid" in reasons and "overlapping_claim" in reasons:
-                locations.append(f"{name} already occupies this location.")
+                locations.append(msg("{name} already occupies this location.", name=name))
             elif "duplicate_altar_guid" in reasons:
-                locations.append(f"{name} already exists in this world.")
+                locations.append(msg("{name} already exists in this world.", name=name))
             else:
-                locations.append(f"Would overlap {name}.")
+                locations.append(msg("Would overlap {name}.", name=name))
         placement = self.check_values["Placement"]
-        placement.setText("\n".join(locations) if locations else "No bases overlap this location.")
+        localized(placement, JoinedText("\n", tuple(locations)) if locations
+                  else msg("No bases overlap this location."))
         tone(placement, "blocked" if locations else "neutral")
 
         count = plan["destination_altar_count"]
         incoming = plan["package"]["altar_level"]
         highest = plan["destination_highest_identified_altar_level"]
         if highest is not None:
-            current = f"Highest in this world is level {highest}"
+            current = msg("Highest in this world is level {level}", level=highest)
         else:
-            current = "Highest in this world unknown" if count else "No altars in this world yet"
-        self.check_values["Altar levels"].setText(f"This base is level {incoming} · {current}")
+            current = msg("Highest in this world unknown") if count else msg("No altars in this world yet")
+        localized(self.check_values["Altar levels"], msg("This base is level {level} · {current}",
+                                                       level=incoming, current=current))
         for name, key in (("Altar slots", "altar_slots"), ("Water dispensers", "water_dispensers"),
                           ("Factories", "factories"), ("Animals and fish", "animals")):
             check = plan.get(key)
@@ -968,40 +1156,43 @@ class TransferWindow(QMainWindow):
             value.setVisible(bool(check))
             if check:
                 in_use, added, limit = check["in_use"], check["incoming"], check["limit"]
-                usage = "found" if name == "Factories" else "in use"
-                capacity = f"{limit} allowed in this world" if limit is not None else "Limit unverified"
-                value.setText(f"{in_use} {usage} + {added} to import · {capacity}")
+                capacity = (msg("{limit} allowed in this world", limit=limit) if limit is not None
+                            else msg("Limit unverified"))
+                usage = msg("{count} found", count=in_use) if name == "Factories" else msg("{count} in use", count=in_use)
+                localized(value, msg("{usage} + {added} to import · {capacity}",
+                                     usage=usage, added=added, capacity=capacity))
                 tone(value, "blocked" if limit is None or in_use + added > limit else "neutral")
         self.check_rows.show()
-        self.checks.setText("\n".join(plan["blockers"]))
+        localized(self.checks, JoinedText("\n", tuple(problem_text(problem) for problem in plan["blockers"])))
         self.checks.setVisible(bool(plan["blockers"]))
         ready = plan["can_import"]
         tone(self.checks, "blocked")
-        self._status("Ready to import" if ready else "Import blocked", "ready" if ready else "blocked")
+        self._status(msg("Ready to import") if ready else msg("Import blocked"), "ready" if ready else "blocked")
         self._show_knowledge(plan["predicted_altar_knowledge_additions"])
         count = plan["package"].get("object_count", 0)
-        object_note = f"{count} placed object{'s' if count != 1 else ''}"
-        chest_stacks = plan["package"].get("chest_stack_count", 0)
-        if chest_stacks:
-            object_note += f" · {chest_stacks} chest stacks"
+        extras = [msg("{count} placed object", count=count) if count == 1 else msg("{count} placed objects", count=count)]
+        if count := plan["package"].get("chest_stack_count"):
+            extras.append(chest_stacks(count))
         elif plan["package"].get("contains_storage"):
-            object_note += " · Chests transfer empty"
-        if workstation_stacks := plan["package"].get("workstation_stack_count"):
-            object_note += f" · {workstation_stacks} workstation stacks"
+            extras.append(msg("Chests transfer empty"))
+        if count := plan["package"].get("workstation_stack_count"):
+            extras.append(workstation_stacks(count))
         animals = plan["package"].get("animal_count", 0)
         if animals:
-            object_note += f" · {animals} livestock and fish"
+            extras.append(msg("{count} livestock and fish", count=animals))
         crops = plan["package"].get("crop_count", 0)
         if crops:
-            object_note += f" · {crops} planted crops"
+            extras.append(crop_count(crops))
+        object_note = JoinedText(" · ", tuple(extras))
         if moved := plan.get("quest_display_contents_moved"):
-            displays = ", ".join(moved["displays"])
-            object_note += (f"\nQuest pieces from these displays move into chests to preserve quest progress. "
-                            f"{displays}.")
-        self.storage.setText(object_note)
+            displays = JoinedText(", ", tuple(DISPLAY_NAMES.get(name, name) for name in moved["displays"]))
+            object_note = JoinedText("\n", (object_note, msg(
+                "Quest pieces from these displays move into chests to preserve quest progress. {displays}.",
+                displays=displays)))
+        localized(self.storage, object_note)
         self.storage.setVisible(self._package is not None)
-        self._message("Makes a backup of this world save, then updates it." if ready else
-                      "Resolve the checks above or choose another save.")
+        self._message(msg("Makes a backup of this world save, then updates it.") if ready else
+                      msg("Resolve the checks above or choose another save."))
         self._update_inputs()
 
     def _show_knowledge(self, entries):
@@ -1009,36 +1200,38 @@ class TransferWindow(QMainWindow):
         table.setRowCount(len(entries or ()))
         if entries:
             for row, entry in enumerate(entries):
-                table.setItem(row, 0, QTableWidgetItem(entry["label"]))
+                name = KNOWLEDGE_LABELS.get(entry["id"], entry["label"])
+                table.setItem(row, 0, QTableWidgetItem(render(name)))
                 table.setItem(row, 1, QTableWidgetItem(str(entry["id"])))
-            table.setFixedHeight(table.horizontalHeader().sizeHint().height() + 30 * len(entries) + 3)
+            self._fit_knowledge_table()
             self.knowledge_hint.hide()
             table.show()
         else:
             table.hide()
             if entries == []:
-                text = "No new altar entries are expected."
+                text = msg("No new altar entries are expected.")
             elif self._plan is not None:
-                text = "The forecast is unavailable for these saves."
+                text = msg("The forecast is unavailable for these saves.")
             else:
-                text = "Expected entries appear after the destination check."
-            self.knowledge_hint.setText(text)
+                text = msg("Expected entries appear after the destination check.")
+            localized(self.knowledge_hint, text)
             self.knowledge_hint.show()
 
     def _confirm_import(self):
         if not self._plan or not self._plan["can_import"] or self._destination_path is None:
             return
         package = self._package
-        base_name = package.altar.display_name or "the selected base"
+        base_name = package.altar.display_name or msg("the selected base")
         box = QMessageBox(self)
-        box.setWindowTitle("Import base")
+        box.setWindowTitle(render(msg("Import base")))
         box.setTextFormat(Qt.TextFormat.PlainText)
-        box.setText(f"Import {base_name} into {self._destination.name}?")
-        box.setInformativeText("Close Enshrouded or the server before continuing. The app will "
-                               "save a backup of this world file in the same folder, then update it.\n\n"
-                               f"{self._destination_path}")
-        confirm = box.addButton("Import base", QMessageBox.ButtonRole.AcceptRole)
+        box.setText(render(msg("Import {base} into {world}?", base=base_name, world=self._destination.name)))
+        box.setInformativeText(render(msg("Close Enshrouded or the server before continuing. The app will "
+                                          "save a backup of this world file in the same folder, then update it."
+                                          "\n\n{path}", path=str(self._destination_path))))
+        confirm = box.addButton(render(msg("Import base")), QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        cancel.setText(render(msg("Cancel")))
         box.setDefaultButton(cancel)
         box.exec()
         if box.clickedButton() is confirm:
@@ -1067,23 +1260,24 @@ class TransferWindow(QMainWindow):
         def saved(result):
             if isinstance(result, DestinationChanged):
                 self._destination = None
-                self.destination_hint.setText("Changed since preview")
+                localized(self.destination_hint, msg("Changed since preview"))
                 self._refresh_preview()
-                self._status("Refresh destination", "blocked")
-                self._message(str(result), "blocked")
+                self._status(msg("Refresh destination"), "blocked")
+                self._message(problem_text(result), "blocked")
                 return
             self._output = Path(result["output"])
             backup = Path(result["backup"])
             count = result["destination_altar_count"]
-            self.destination_hint.setText(f"{self._output.name} · {count} altars")
+            localized(self.destination_hint, JoinedText(" · ", (self._output.name, altar_count(count))))
             self.folder_button.show()
             self._destination = self._plan = self._package = None
-            self._status("World updated", "ready")
-            self._message(f"Updated {self._output.name}. Backup saved as {backup.name}.", "ready")
+            self._status(msg("World updated"), "ready")
+            self._message(msg("Updated {file}. Backup saved as {backup}.",
+                              file=self._output.name, backup=backup.name), "ready")
             self.footer_status.setToolTip(str(backup))
             self._update_inputs()
 
-        self._run("Backing up and updating the world save…", write, saved)
+        self._run(msg("Backing up and updating the world save…"), write, saved)
 
     def _open_output_folder(self):
         if self._output:
@@ -1099,13 +1293,14 @@ class TransferWindow(QMainWindow):
             self._task = None
             self._update_inputs()
             if task.error:
+                error_text = problem_text(task.error)
                 if error_label is not None:
-                    error_label.setText(task.error)
+                    localized(error_label, error_text)
                     error_label.show()
                 if error_label is self.checks:
-                    self._status("Import blocked", "blocked")
+                    self._status(msg("Import blocked"), "blocked")
                     tone(self.checks, "blocked")
-                self._message(task.error, "blocked")
+                self._message(error_text, "blocked")
             else:
                 success(task.result)
             task.deleteLater()
@@ -1125,11 +1320,11 @@ class TransferWindow(QMainWindow):
         self.import_button.setEnabled(idle and bool(self._plan and self._plan["can_import"]))
 
     def _status(self, text, color):
-        self.badge.setText(text)
+        localized(self.badge, text)
         tone(self.badge, color)
 
     def _message(self, text, color="neutral"):
-        self.footer_status.setText(text)
+        localized(self.footer_status, text)
         self.footer_status.setToolTip("")
         tone(self.footer_status, color)
 

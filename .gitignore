@@ -16,6 +16,7 @@
 
 # Python environments, caches, and local files
 /.venv/
+/settings.ini
 __pycache__/
 *.py[cod]
 .pytest_cache/
