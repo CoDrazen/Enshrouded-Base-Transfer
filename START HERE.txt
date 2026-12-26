@@ -1,5 +1,5 @@
 Enshrouded Base Transfer
-Version 0.3.2-beta
+Version 0.3.3-beta
 
 Extract the entire archive into a folder you can write to. Keep the extracted
 files together. The app processes saves locally and runs offline.

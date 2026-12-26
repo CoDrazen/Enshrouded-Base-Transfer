@@ -37,7 +37,8 @@ BUILD_EXTRAS_VERSION = 4
 WORKSTATION_CONTENTS_VERSION = 5
 ALTAR_FILE = "altar.bin"
 MANIFEST_FILE = "manifest.json"
-MAX_BASE_MANIFEST = 1024 * 1024
+# The manifest carries every placed-object record and its selected inventory data.
+MAX_BASE_MANIFEST = 4 * 1024 * 1024
 # Filled displays can complete these collections when the game loads them.
 QUEST_DISPLAYS = {
     1902069142: (3380956198, "Alchemist wall hanging"),

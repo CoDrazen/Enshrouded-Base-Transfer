@@ -66,7 +66,8 @@ LIVING_ANIMAL_TEMPLATES = LIVESTOCK_TEMPLATES | PET_TEMPLATES | FISH_TEMPLATES
 PORTABLE_ANIMAL_TEMPLATES = LIVESTOCK_TEMPLATES | FISH_TEMPLATES
 CHEST_STATE = bytes.fromhex("01 1a 41 d6 01 09")
 CHEST_STACK = struct.Struct("<BIHB")
-ITEM_FIELDS = ((0x01, 1), (0x02, 8), (0x04, 8), (0x10, 2), (0x20, 5))
+# Armor displayed on mannequins can include a four-byte field under flag 0x08.
+ITEM_FIELDS = ((0x01, 1), (0x02, 8), (0x04, 8), (0x08, 4), (0x10, 2), (0x20, 5))
 ITEM_FIELD_MASK = sum(flag for flag, _ in ITEM_FIELDS)
 STATION_IDLE_CLOCK = bytes(6) + b"\xff\xff"
 STATION_IDLE_SUFFIX = bytes(10) + b"\x02\0"
@@ -274,18 +275,22 @@ def _read_object_state(group: bytes, data: memoryview, *,
 
     if group == FIXTURE_GROUP:
         size = {0: 1, 2: 2}.get(data[0], 0)
-    elif group == SIGN_GROUP and data[:5] == b"\x01\x97\xed\x61\xbf":
+    elif group == SIGN_GROUP and data[0] == 1 and any(data[1:5]):
+        # The item ID varies by sign type. The trailing eight bytes identify its text.
         size = 13
     elif group == DOOR_GROUP and len(data) >= 3:
         size = {0: 3, 1: 7, 3: 12}.get(data[1], 0)
+        if not size and data[2] == 0:
+            size = {b"\x00\x21": 11, b"\x01\x40": 12, b"\x01\x41": 16}.get(bytes(data[:2]), 0)
     elif group == WATER_GROUP:
-        size = {1: 9, 3: 13, 0x16: 11}.get(data[0], 0)
-    elif group == CROP_GROUP and len(data) >= 15 and data[0] in (3, 4, 5, 7) and data[1] == 3 and data[6] == 0xff:
-        size = 15
+        size = {1: 9, 2: 5, 3: 13, 0x16: 11}.get(data[0], 0)
+    elif group == CROP_GROUP and len(data) >= 15 and data[1] == 3:
+        variants = {3: (0xff,), 4: (0xff, 4), 5: (0xff,), 7: (0xff,), 0x64: (0xff,)}
+        size = 15 if data[6] in variants.get(data[0], ()) else 0
     elif group == FURNITURE_GROUP:
-        size = {0: 1, 1: 5, 9: 9}.get(data[0], 0)
-        if data[0] == 9 and len(data) >= size:
-            # Keep the item ID and clear the bed's saved NPC assignment.
+        size = {0: 1, 1: 5, 9: 9, 0x19: 13}.get(data[0], 0)
+        if data[0] in (9, 0x19) and len(data) >= size:
+            # Keep the item ID and clear the bed's saved occupant data.
             return size, b"\x01" + bytes(data[1:5])
     else:
         size = 0
