@@ -284,6 +284,9 @@ def _read_object_state(group: bytes, data: memoryview, *,
         # World-owned containers can have this state in the same sector stream.
         if not placed_by_player and data[:4] == b"\x06\x03\x01\x00":
             return 4, bytes(data[:4])
+        if not placed_by_player and data[:2] == b"\x00\x01":
+            size, _ = _read_inventory(data, 2, error)
+            return size, bytes(data[:size])
         if data[:3] in (b"\0\x01\0", b"\0\0\0", b"\x02\x01\0"):
             return 3, bytes(data[:3])
         # Optional chest fields, including its name key, precede the row count.
@@ -308,12 +311,19 @@ def _read_object_state(group: bytes, data: memoryview, *,
         size = {0: 3, 1: 7, 3: 12}.get(data[1], 0)
         if data[0] == 0 and data[2] == 1:
             size = {3: 17, 0x0b: 25}.get(data[1], size)
+        if data[0] in (0, 1) and data[2] == 2:
+            size = {3: 16, 0x0b: 24}.get(data[1], size)
         if not size and data[2] == 0:
             size = {
                 b"\x00\x02": 8, b"\x01\x02": 8, b"\x00\x0b": 20, b"\x01\x0b": 20, b"\x01\x12": 9,
                 b"\x00\x13": 13, b"\x00\x21": 11, b"\x00\x40": 12, b"\x01\x40": 12, b"\x01\x41": 16,
-                b"\x00\x43": 29, b"\x00\x4b": 37, b"\x00\x83": 25,
+                b"\x00\x83": 25, b"\x00\x8b": 33, b"\x01\x8b": 33,
             }.get(bytes(data[:2]), 0)
+            # Sparkworks trigger zones can include an extra eight-byte field.
+            if data[0] in (0, 1) and data[1] in (0x43, 0x4b):
+                flag = 12 if data[1] == 0x43 else 20
+                if len(data) > flag and data[flag] in (0, 1):
+                    size = flag + 9 + 8 * data[flag]
     elif group == WATER_GROUP:
         size = {0: 1, 1: 9, 2: 5, 3: 13, 0x16: 11, 0x1e: 19}.get(data[0], 0)
     elif group == CROP_GROUP and len(data) >= 15 and data[1] == 3:
@@ -321,6 +331,8 @@ def _read_object_state(group: bytes, data: memoryview, *,
                       1 <= data[0] <= 7 and 1 <= data[6] <= 7) else 0
     elif group == FURNITURE_GROUP:
         size = {0: 1, 1: 5, 8: 5, 9: 9, 0x11: 9, 0x19: 13}.get(data[0], 0)
+        if data[:2] == b"\x02\x01":
+            size = 12
         if data[0] == 3 and len(data) >= 6 and data[5] in (1, 2):
             size = 6 + 10 * data[5]
         if data[0] in (9, 0x11, 0x19) and len(data) >= size:
@@ -360,7 +372,7 @@ def _portable_animal_state(template: bytes, state: bytes) -> bytes:
     # A client save can include a nearby movement position and flags before
     # the three world-relative clocks. All four fields reset on transfer.
     x, y, z, flags = struct.unpack_from("<3fB", state, size - 37)
-    if flags not in (0, 4, 12) or not all(map(isfinite, (x, y, z))):
+    if flags not in (0, 4, 12, 15) or not all(map(isfinite, (x, y, z))):
         raise SaveFormatError("A livestock record contains unverified world-specific data.")
     return state[:size - 37] + bytes(37)
 
