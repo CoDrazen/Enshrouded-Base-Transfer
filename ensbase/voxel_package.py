@@ -70,7 +70,8 @@ class VoxelPackage:
 
 def _validate_voxels(voxels: bytes, minimum: tuple, maximum: tuple) -> int:
     edge = tuple(hi - lo for lo, hi in zip(minimum, maximum))
-    if (min(minimum) < 0 or max(maximum) > 65536 or
+    if (min(minimum[::2]) < 0 or max(maximum[::2]) > 65536 or
+            minimum[1] < -32768 or maximum[1] > 32768 or
             not edge[0] == edge[1] == edge[2] or edge[0] not in ALTAR_LEVELS):
         raise SaveFormatError("Unsupported protected voxel bounds")
     if len(voxels) < CHUNKS_START or not voxels.startswith(VOXEL_HEADER):
@@ -78,29 +79,43 @@ def _validate_voxels(voxels: bytes, minimum: tuple, maximum: tuple) -> int:
 
     axes = [range(lo // CHUNK_EDGE * CHUNK_EDGE, hi, CHUNK_EDGE)
             for lo, hi in zip(minimum, maximum)]
+    missing = {(x, y, z) for z in axes[2] for y in axes[1] for x in axes[0]}
+    lower = tuple((lo - 1) // CHUNK_EDGE * CHUNK_EDGE for lo in minimum)
     offset = CHUNKS_START
-    for z in axes[2]:
-        for y in axes[1]:
-            for x in axes[0]:
-                if (len(voxels) - offset < 8 or
-                        struct.unpack_from("<4H", voxels, offset) != (x, y, z, 6)):
-                    raise SaveFormatError(f"Missing or invalid voxel chunk at ({x}, {y}, {z})")
-                offset += 8
-                for _ in range(SUBBLOCK_COUNT):
-                    if offset >= len(voxels):
-                        raise SaveFormatError("Truncated voxel sub-block")
-                    tag = voxels[offset]
-                    offset += 1
-                    if tag >= 0xC0:
-                        if offset >= len(voxels):
-                            raise SaveFormatError("Truncated mixed voxel sub-block length")
-                        size = ((tag & 0x3F) << 8) | voxels[offset]
-                        offset += 1 + size
-                        if size < 3 or offset > len(voxels):
-                            raise SaveFormatError("Invalid mixed voxel sub-block length")
-    if offset != len(voxels):
-        raise SaveFormatError("Unexpected bytes after the voxel chunks")
-    return len(axes[0]) * len(axes[1]) * len(axes[2])
+    previous = (-1, -1, -1)
+    count = 0
+    while offset < len(voxels):
+        if len(voxels) - offset < 8:
+            raise SaveFormatError("Truncated voxel chunk header")
+        x, packed_y, z, kind = struct.unpack_from("<4H", voxels, offset)
+        y = packed_y if packed_y < 32768 else packed_y - 65536
+        position = (x, y, z)
+        # The save orders chunks by the packed height, including for negative Y.
+        order = (z, packed_y, x)
+        # Some saves also store chunks that touch a chunk-aligned face.
+        if (kind != 6 or order <= previous or
+                any(value % CHUNK_EDGE or not lo <= value <= hi
+                    for value, lo, hi in zip(position, lower, maximum))):
+            raise SaveFormatError(f"Missing or invalid voxel chunk at {position}")
+        missing.discard(position)
+        previous = order
+        count += 1
+        offset += 8
+        for _ in range(SUBBLOCK_COUNT):
+            if offset >= len(voxels):
+                raise SaveFormatError("Truncated voxel sub-block")
+            tag = voxels[offset]
+            offset += 1
+            if tag >= 0xC0:
+                if offset >= len(voxels):
+                    raise SaveFormatError("Truncated mixed voxel sub-block length")
+                size = ((tag & 0x3F) << 8) | voxels[offset]
+                offset += 1 + size
+                if size < 3 or offset > len(voxels):
+                    raise SaveFormatError("Invalid mixed voxel sub-block length")
+    if missing:
+        raise SaveFormatError(f"Missing or invalid voxel chunk at {min(missing)}")
+    return count
 
 
 def verify_world_checksums(world: World) -> None:

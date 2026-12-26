@@ -18,7 +18,8 @@ from .entities import (
     ANIMAL_GROUP, CHEST_GROUP, CROP_GROUP, LEGACY_TEMPLATES, OBJECT_NAMES, PLACED_GROUP_NAMES, STATION_GROUP,
     STATION_INVENTORY_OFFSET,
     EntityTable, PlacedObject, PlacedSector, chest_inventories, object_positions, object_rotations_match,
-    read_entities, read_placed_objects, sign_string_keys, storage_stacks, workstation_inventories,
+    object_string_keys, read_entities, read_placed_objects, storage_inventory_offset, storage_stack_count, storage_stacks,
+    workstation_inventories,
     transplant_entities, validate_altar_record, validate_placed_objects,
 )
 from .placement_limits import check_placed_object_limits
@@ -58,12 +59,13 @@ class BasePackage:
     record: bytes
     placements: tuple[PlacedSector, ...]
     version: int = BASE_VERSION
+    # The manifest's sign_texts field also carries saved chest labels.
     sign_texts: tuple[tuple[int, str], ...] = ()
 
     @property
     def chest_stack_count(self) -> int:
-        return sum(obj.state[6] for sector in self.placements if sector.group == CHEST_GROUP
-                   for obj in sector.objects if len(obj.state) >= 7)
+        return sum(storage_stack_count(obj.state) for sector in self.placements if sector.group == CHEST_GROUP
+                   for obj in sector.objects)
 
     @property
     def workstation_stack_count(self) -> int:
@@ -106,13 +108,13 @@ def _base_package(world_guid: UUID, altar: Altar, record: bytes,
     validate_placed_objects(placements, altar, include_chest_contents=version >= EXTRAS_VERSION,
                             include_animals=version >= EXTRAS_VERSION,
                             include_workstation_contents=version >= WORKSTATION_CONTENTS_VERSION)
-    sign_names = dict(sign_texts)
+    object_texts = dict(sign_texts)
     if (any(type(key) is not int or not 0 < key < 2**64 or
-            not isinstance(value, str) or "\0" in value for key, value in sign_texts) or
-            len(sign_names) != len(sign_texts) or sign_string_keys(placements) != sign_names.keys() or
+            not isinstance(value, str) for key, value in sign_texts) or
+            len(object_texts) != len(sign_texts) or object_string_keys(placements) != object_texts.keys() or
             (version < BUILD_EXTRAS_VERSION and
              (sign_texts or any(sector.group == CROP_GROUP for sector in placements)))):
-        raise SaveFormatError("Invalid or unresolved sign text in the base package.")
+        raise SaveFormatError("Invalid or unresolved sign or storage text in the base package.")
 
     # The observed version 4 trailing block is tied to the claim dimensions.
     data = altar.section.data
@@ -130,8 +132,8 @@ def _base_package(world_guid: UUID, altar: Altar, record: bytes,
             or bool(name) != bool(int.from_bytes(record[38:46], "little"))):
         raise SaveFormatError("Unresolved Flame Altar custom name")
     name_key = int.from_bytes(record[38:46], "little")
-    if name_key in sign_names and sign_names[name_key] != name:
-        raise SaveFormatError("The altar name and a sign share a custom string key with different text.")
+    if name_key in object_texts and object_texts[name_key] != name:
+        raise SaveFormatError("The altar and a placed object share a custom string key with different text.")
     return BasePackage(voxels, altar, record, placements, version, sign_texts)
 
 
@@ -166,12 +168,12 @@ def build_base_package(world: World, selector: str, *, include_chest_contents: b
                                      include_workstation_contents=include_workstation_contents)
     version = EXTRAS_VERSION if include_chest_contents or include_animals else BASE_VERSION
     sign_texts = ()
-    keys = sign_string_keys(placements)
+    keys = object_string_keys(placements)
     if keys:
         section = world.container.find("custom_strings")
         strings = read_custom_strings(section) if section is not None else {}
         if keys - strings.keys():
-            raise SaveFormatError("A sign references text that is missing from the source save.")
+            raise SaveFormatError("A sign or storage label references text missing from the source save.")
         sign_texts = tuple((key, strings[key]) for key in sorted(keys))
     if keys or include_crops:
         version = BUILD_EXTRAS_VERSION
@@ -290,7 +292,7 @@ def _destination_strings(destination: World, package: BasePackage) -> Section | 
             raise SaveFormatError("Unknown destination custom string format")
         names = read_custom_strings(section)
     if any(key in names and names[key] != value for key, value in incoming.items()):
-        raise SaveFormatError("An incoming altar name or sign conflicts with text in the destination world.")
+        raise SaveFormatError("Incoming altar, sign, or storage text conflicts with text in the destination world.")
     additions = incoming.keys() - names.keys()
     if not additions:
         return None
@@ -326,26 +328,28 @@ def _select_extras(package: BasePackage, include_chest_contents: bool, include_a
         placements = tuple(sector for sector in placements if sector.group != ANIMAL_GROUP)
     if not include_crops and package.crop_count:
         placements = tuple(sector for sector in placements if sector.group != CROP_GROUP)
-    empty_at = {}
     if not include_chest_contents and package.chest_stack_count:
-        empty_at[CHEST_GROUP] = 6
-    if not include_workstation_contents and package.workstation_stack_count:
-        empty_at[STATION_GROUP] = STATION_INVENTORY_OFFSET
-    if empty_at:
         placements = tuple(
-            replace(sector, objects=tuple(replace(obj, state=obj.state[:offset] + b"\0")
-                                          if len(obj.state) > offset + 1 else obj for obj in sector.objects))
-            if (offset := empty_at.get(sector.group)) is not None else sector
-            for sector in placements
+            replace(sector, objects=tuple(
+                replace(obj, state=obj.state[:storage_inventory_offset(obj.state)] + b"\0")
+                if storage_stack_count(obj.state) else obj for obj in sector.objects))
+            if sector.group == CHEST_GROUP else sector for sector in placements
+        )
+    if not include_workstation_contents and package.workstation_stack_count:
+        placements = tuple(
+            replace(sector, objects=tuple(
+                replace(obj, state=obj.state[:STATION_INVENTORY_OFFSET] + b"\0")
+                if obj.state[STATION_INVENTORY_OFFSET] else obj for obj in sector.objects))
+            if sector.group == STATION_GROUP else sector for sector in placements
         )
     return replace(package, placements=placements) if placements is not package.placements else package
 
 
 def _preserve_collection_progress(package: BasePackage, destination: World) -> tuple[BasePackage, dict | None]:
     storage = {(i, j): obj for i, sector in enumerate(package.placements) if sector.group == CHEST_GROUP
-               for j, obj in enumerate(sector.objects) if len(obj.state) >= 7}
+               for j, obj in enumerate(sector.objects) if storage_inventory_offset(obj.state) is not None}
     quest_displays = {location: QUEST_DISPLAYS[item] for location, obj in storage.items()
-                      if obj.state[6] and (item := u32(obj.state, 1)) in QUEST_DISPLAYS}
+                      if storage_stack_count(obj.state) and (item := u32(obj.state, 1)) in QUEST_DISPLAYS}
     if not quest_displays:
         return package, None
     knowledge = _world_knowledge(destination)
@@ -357,7 +361,7 @@ def _preserve_collection_progress(package: BasePackage, destination: World) -> t
             continue
         obj = storage[location]
         relocated.extend(storage_stacks(obj.state))
-        states[location] = obj.state[:6] + b"\0"
+        states[location] = obj.state[:storage_inventory_offset(obj.state)] + b"\0"
         names.add(name)
     if not relocated:
         return package, None
@@ -370,11 +374,12 @@ def _preserve_collection_progress(package: BasePackage, destination: World) -> t
             continue
         existing = storage_stacks(obj.state)
         occupied = {record[0] for record in existing}
-        free = [slot for slot in range(min(obj.state[5] * 8, 255)) if slot not in occupied]
+        inventory = storage_inventory_offset(obj.state)
+        free = [slot for slot in range(min(obj.state[inventory - 1] * 8, 255)) if slot not in occupied]
         additions = [bytes((slot,)) + record[1:] for slot, record in zip(free, pending)]
         if additions:
             stacks = sorted(existing + additions)
-            states[location] = obj.state[:6] + bytes((len(stacks),)) + b"".join(stacks)
+            states[location] = obj.state[:inventory] + bytes((len(stacks),)) + b"".join(stacks)
             remaining -= len(additions)
             if not remaining:
                 break
@@ -555,7 +560,7 @@ def audit_base_import(package: BasePackage, before: World, after: World, *,
     result["livestock_and_fish_match_selection"] = animals_match
     strings = after.container.find("custom_strings")
     names = read_custom_strings(strings) if package.sign_texts and strings is not None else {}
-    signs_match = (sign_string_keys(placements) == dict(package.sign_texts).keys() and
+    signs_match = (object_string_keys(placements) == dict(package.sign_texts).keys() and
                    all(names.get(key) == value for key, value in package.sign_texts))
     result["sign_text_matches_package"] = signs_match
     result["passed"] = (result["passed"] and placements_match and rotations_match and contents_match and

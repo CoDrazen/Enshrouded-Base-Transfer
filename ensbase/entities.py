@@ -12,6 +12,7 @@ from .world import Altar, World
 
 
 ALTAR_RECORD_SIZE = 46
+ALTAR_SECTOR_HEADER_SIZE = 7
 ALTAR_GROUP = bytes.fromhex("0e cf 61 94 c0")
 GROUP_TAGS = tuple(bytes.fromhex(tag) for tag in (
     "7d6b8b34", "18473db2", "adef0770", "30c9f486", "2b21dfb0", "67b265b2",
@@ -66,6 +67,7 @@ LIVING_ANIMAL_TEMPLATES = LIVESTOCK_TEMPLATES | PET_TEMPLATES | FISH_TEMPLATES
 PORTABLE_ANIMAL_TEMPLATES = LIVESTOCK_TEMPLATES | FISH_TEMPLATES
 CHEST_STATE = bytes.fromhex("01 1a 41 d6 01 09")
 CHEST_STACK = struct.Struct("<BIHB")
+STORAGE_INVENTORY_OFFSETS = {1: 6, 3: 6, 0x09: 14, 0x11: 7, 0x19: 15}
 # Armor displayed on mannequins can include a four-byte field under flag 0x08.
 ITEM_FIELDS = ((0x01, 1), (0x02, 8), (0x04, 8), (0x08, 4), (0x10, 2), (0x20, 5))
 ITEM_FIELD_MASK = sum(flag for flag, _ in ITEM_FIELDS)
@@ -132,14 +134,15 @@ class PlacedSector:
 def claim_sectors(altar: Altar) -> tuple[bytes, ...]:
     axes = [range(lo // SECTOR_SIZE_VOXELS, (hi - 1) // SECTOR_SIZE_VOXELS + 1)
             for lo, hi in zip(altar.minimum_voxels, altar.maximum_voxels)]
-    return tuple(bytes(coords) for coords in product(*axes))
+    return tuple(bytes((x, y & 0xff, z)) for x, y, z in product(*axes))
 
 
 def _position(origin: bytes, transform: bytes) -> tuple[float, float, float]:
     x = (int.from_bytes(transform[:3], "little") & 0x1FFFFF) / 8192
     y = (int.from_bytes(transform[3:6], "little") & 0x3FFFF) / 1024
     z = (int.from_bytes(transform[6:8], "little") & 0x7FFF) / 128
-    return tuple(cell * SECTOR_SIZE_VOXELS + local for cell, local in zip(origin, (x, y, z)))
+    cell_x, cell_y, cell_z = struct.unpack("<BbB", origin)
+    return tuple(cell * SECTOR_SIZE_VOXELS + local for cell, local in zip((cell_x, cell_y, cell_z), (x, y, z)))
 
 
 def validate_altar_record(record: bytes, altar: Altar) -> None:
@@ -168,18 +171,34 @@ def read_entities(world: World) -> EntityTable:
     palette = tuple(data[i:i + 16] for i in range(2, min(start, len(data)), 16))
     if data[start:start + 5] != ALTAR_GROUP or len(data) < start + 7:
         raise SaveFormatError("Unrecognized altar entity group")
-    start += 7
-    count = struct.unpack_from("<H", data, start - 2)[0]
-    if count != len(world.altars):
+    sector_count = struct.unpack_from("<H", data, start + 5)[0]
+    end = start + 7
+    record_size = ALTAR_RECORD_SIZE - ALTAR_SECTOR_HEADER_SIZE
+    records = []
+    seen_sectors = set()
+    for _ in range(sector_count):
+        if end + ALTAR_SECTOR_HEADER_SIZE > len(data):
+            raise SaveFormatError("Truncated altar entity sector")
+        origin = data[end:end + 3]
+        count = u32(data, end + 3)
+        if origin in seen_sectors or not 0 < count <= len(world.altars) - len(records):
+            raise SaveFormatError("Invalid altar entity sector")
+        seen_sectors.add(origin)
+        end += ALTAR_SECTOR_HEADER_SIZE
+        for _ in range(count):
+            if end + record_size > len(data):
+                raise SaveFormatError("Truncated altar entity record")
+            records.append(origin + b"\x01\0\0\0" + data[end:end + record_size])
+            end += record_size
+    if len(records) != len(world.altars):
         raise SaveFormatError("Altar entity count disagrees with the save directory")
-    end = start + ALTAR_RECORD_SIZE * count
-    records = tuple(data[i:i + ALTAR_RECORD_SIZE] for i in range(start, end, ALTAR_RECORD_SIZE))
     by_guid = {record[21:37]: record for record in records}
     if set(by_guid) != {altar.identity.bytes_le for altar in world.altars}:
         raise SaveFormatError("Altar entities and claim sections disagree")
     for altar in world.altars:
         validate_altar_record(by_guid[altar.identity.bytes_le], altar)
 
+    altar_end = end
     starts = []
     for tag in GROUP_TAGS:
         offset = data.find(tag, end)
@@ -187,7 +206,7 @@ def read_entities(world: World) -> EntityTable:
             raise SaveFormatError(f"Missing or ambiguous entity group {tag.hex()}")
         starts.append(offset)
         end = offset + 6
-    if starts[0] != start + ALTAR_RECORD_SIZE * count:
+    if starts[0] != altar_end:
         raise SaveFormatError("Unexpected bytes after the altar entity records")
     groups = []
     for tag, offset, end in zip(GROUP_TAGS, starts, (*starts[1:], len(data))):
@@ -198,7 +217,7 @@ def read_entities(world: World) -> EntityTable:
         if (sector_count == 0) != (not body) or sector_count > len(body) // 7:
             raise SaveFormatError("Invalid entity group sector count")
         groups.append(EntityGroup(tag, sector_count, body))
-    return EntityTable(palette, records, tuple(groups))
+    return EntityTable(palette, tuple(records), tuple(groups))
 
 
 def _sector_headers(data: bytes, sectors: tuple[bytes, ...]) -> list[tuple[int, int]]:
@@ -256,39 +275,55 @@ def _read_station_state(data: memoryview, error: str, *, include_contents: bool 
 
 
 def _read_object_state(group: bytes, data: memoryview, *,
-                       include_contents: bool = False) -> tuple[int, bytes]:
+                       include_contents: bool = False, placed_by_player: bool = True) -> tuple[int, bytes]:
     error = f"Unrecognized {PLACED_GROUP_NAMES[group].lower()} state in the save."
     if not data:
         raise SaveFormatError(error)
 
     if group == CHEST_GROUP:
-        if data[:3] in (b"\0\x01\0", b"\0\0\0"):
+        # World-owned containers can have this state in the same sector stream.
+        if not placed_by_player and data[:4] == b"\x06\x03\x01\x00":
+            return 4, bytes(data[:4])
+        if data[:3] in (b"\0\x01\0", b"\0\0\0", b"\x02\x01\0"):
             return 3, bytes(data[:3])
-        # The item ID and row count belong to the placed container.
-        if len(data) >= 7 and data[0] == 1 and any(data[1:5]) and data[5]:
-            size, _ = _read_inventory(data, 6, error, capacity=data[5] * 8)
-            return size, bytes(data[:size]) if include_contents else bytes(data[:6]) + b"\0"
+        # Optional chest fields, including its name key, precede the row count.
+        inventory = STORAGE_INVENTORY_OFFSETS.get(data[0])
+        if inventory is not None and len(data) > inventory and any(data[1:5]) and data[inventory - 1]:
+            size, _ = _read_inventory(data, inventory, error, capacity=data[inventory - 1] * 8)
+            return size, bytes(data[:size]) if include_contents else bytes(data[:inventory]) + b"\0"
         raise SaveFormatError(error)
 
     if group == STATION_GROUP:
         return _read_station_state(data, error, include_contents=include_contents)
 
     if group == FIXTURE_GROUP:
-        size = {0: 1, 2: 2}.get(data[0], 0)
-    elif group == SIGN_GROUP and data[0] == 1 and any(data[1:5]):
-        # The item ID varies by sign type. The trailing eight bytes identify its text.
-        size = 13
+        size = {0: 1, 1: 9, 2: 2}.get(data[0], 0)
+    elif group == SIGN_GROUP:
+        # An untouched sign can omit the item ID and have an empty text key.
+        if data[:9] == bytes(9):
+            size = 9
+        else:
+            size = 13 if data[0] == 1 and any(data[1:5]) else 0
     elif group == DOOR_GROUP and len(data) >= 3:
         size = {0: 3, 1: 7, 3: 12}.get(data[1], 0)
+        if data[0] == 0 and data[2] == 1:
+            size = {3: 17, 0x0b: 25}.get(data[1], size)
         if not size and data[2] == 0:
-            size = {b"\x00\x21": 11, b"\x01\x40": 12, b"\x01\x41": 16}.get(bytes(data[:2]), 0)
+            size = {
+                b"\x00\x02": 8, b"\x01\x02": 8, b"\x00\x0b": 20, b"\x01\x0b": 20, b"\x01\x12": 9,
+                b"\x00\x13": 13, b"\x00\x21": 11, b"\x00\x40": 12, b"\x01\x40": 12, b"\x01\x41": 16,
+                b"\x00\x43": 29, b"\x00\x4b": 37, b"\x00\x83": 25,
+            }.get(bytes(data[:2]), 0)
     elif group == WATER_GROUP:
-        size = {1: 9, 2: 5, 3: 13, 0x16: 11}.get(data[0], 0)
+        size = {0: 1, 1: 9, 2: 5, 3: 13, 0x16: 11, 0x1e: 19}.get(data[0], 0)
     elif group == CROP_GROUP and len(data) >= 15 and data[1] == 3:
-        variants = {3: (0xff,), 4: (0xff, 4), 5: (0xff,), 7: (0xff,), 0x64: (0xff,)}
-        size = 15 if data[6] in variants.get(data[0], ()) else 0
+        growth_states = (*range(1, 8), 0xff)
+        size = 15 if (data[0] in range(1, 8) and data[6] in growth_states or
+                      data[0] == 0x64 and data[6] == 0xff) else 0
     elif group == FURNITURE_GROUP:
-        size = {0: 1, 1: 5, 9: 9, 0x19: 13}.get(data[0], 0)
+        size = {0: 1, 1: 5, 8: 5, 9: 9, 0x19: 13}.get(data[0], 0)
+        if data[0] == 3 and len(data) >= 6 and data[5] in (1, 2):
+            size = 6 + 10 * data[5]
         if data[0] in (9, 0x19) and len(data) >= size:
             # Keep the item ID and clear the bed's saved occupant data.
             return size, b"\x01" + bytes(data[1:5])
@@ -326,7 +361,7 @@ def _portable_animal_state(template: bytes, state: bytes) -> bytes:
     # A client save can include a nearby movement position and flags before
     # the three world-relative clocks. All four fields reset on transfer.
     x, y, z, flags = struct.unpack_from("<3fB", state, size - 37)
-    if flags not in (0, 4) or not all(map(isfinite, (x, y, z))):
+    if flags not in (0, 4, 12) or not all(map(isfinite, (x, y, z))):
         raise SaveFormatError("A livestock record contains unverified world-specific data.")
     return state[:size - 37] + bytes(37)
 
@@ -366,8 +401,10 @@ def _read_placed_group(group: EntityGroup, palette: tuple[bytes, ...], *,
                 continue
             include_contents = (contents_in is not None and placed_by_player
                                 and _inside_claim(contents_in, origin, transform))
-            state_size, state = _read_object_state(group.tag, payload[offset + 16:],
-                                                   include_contents=include_contents)
+            state_size, state = _read_object_state(
+                group.tag, payload[offset + 16:], include_contents=include_contents,
+                placed_by_player=placed_by_player,
+            )
             offset += 16 + state_size
             if placed_by_player:
                 objects.append(PlacedObject(template, transform, state))
@@ -483,9 +520,13 @@ def transplant_entities(destination: EntityTable, altar: Altar, record: bytes,
                 ordinal = struct.pack("<H", ordinals[obj.template])
                 data.extend(obj.transform + ordinal + obj.state)
         groups.append(group.tag + struct.pack("<H", sector_count) + data)
-    records = (*destination.altars, record)
+    altar_sectors = defaultdict(list)
+    for altar_record in (*destination.altars, record):
+        altar_sectors[altar_record[:3]].append(altar_record[ALTAR_SECTOR_HEADER_SIZE:])
+    altar_data = b"".join(origin + struct.pack("<I", len(records)) + b"".join(records)
+                         for origin, records in altar_sectors.items())
     return (struct.pack("<H", len(palette)) + b"".join(palette) + ALTAR_GROUP +
-            struct.pack("<H", len(records)) + b"".join(records) + b"".join(groups))
+            struct.pack("<H", len(altar_sectors)) + altar_data + b"".join(groups))
 
 
 def object_positions(placements: tuple[PlacedSector, ...]) -> Counter:
@@ -497,7 +538,7 @@ def chest_inventories(placements: tuple[PlacedSector, ...]) -> Counter:
     return Counter((obj.template, _position(sector.origin, obj.transform),
                     tuple(sorted(storage_stacks(obj.state))))
                    for sector in placements if sector.group == CHEST_GROUP
-                   for obj in sector.objects if len(obj.state) > 7)
+                   for obj in sector.objects if storage_stack_count(obj.state))
 
 
 def workstation_inventories(placements: tuple[PlacedSector, ...]) -> Counter:
@@ -508,15 +549,29 @@ def workstation_inventories(placements: tuple[PlacedSector, ...]) -> Counter:
                    for obj in sector.objects if obj.state[STATION_INVENTORY_OFFSET])
 
 
+def storage_inventory_offset(state: bytes) -> int | None:
+    return STORAGE_INVENTORY_OFFSETS.get(state[0]) if state else None
+
+
+def storage_stack_count(state: bytes) -> int:
+    offset = storage_inventory_offset(state)
+    return state[offset] if offset is not None else 0
+
+
 def storage_stacks(state: bytes) -> list[bytes]:
-    if len(state) <= 7:
-        return []
-    return _read_inventory(memoryview(state), 6, "Invalid storage inventory.")[1]
+    offset = storage_inventory_offset(state)
+    return [] if offset is None else _read_inventory(memoryview(state), offset, "Invalid storage inventory.")[1]
 
 
 def sign_string_keys(placements: tuple[PlacedSector, ...]) -> set[int]:
     return {key for sector in placements if sector.group == SIGN_GROUP for obj in sector.objects
-            if (key := int.from_bytes(obj.state[5:13], "little"))}
+            if len(obj.state) == 13 and (key := int.from_bytes(obj.state[5:13], "little"))}
+
+
+def object_string_keys(placements: tuple[PlacedSector, ...]) -> set[int]:
+    storage_keys = {key for sector in placements if sector.group == CHEST_GROUP for obj in sector.objects
+                    if obj.state[0] in (0x09, 0x19) and (key := int.from_bytes(obj.state[5:13], "little"))}
+    return sign_string_keys(placements) | storage_keys
 
 
 def _object_rotations(placements: tuple[PlacedSector, ...]) -> dict[tuple, Counter]:

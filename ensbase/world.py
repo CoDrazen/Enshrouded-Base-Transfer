@@ -64,7 +64,7 @@ def parse_altar(section: Section) -> Altar:
             section.schema_version != 2 or section.size < 0x36):
         raise SaveFormatError(f"Unsupported altar layout in {section.name}")
     identity = UUID(bytes_le=section.data[0x0E:0x1E])
-    values = struct.unpack_from("<6I", section.data, 0x1E)
+    values = struct.unpack_from("<IiIIiI", section.data, 0x1E)
     minimum, maximum = values[:3], values[3:]
     if any(a >= b for a, b in zip(minimum, maximum)):
         raise SaveFormatError(f"Invalid altar bounds in {section.name}")
