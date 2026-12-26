@@ -317,14 +317,13 @@ def _read_object_state(group: bytes, data: memoryview, *,
     elif group == WATER_GROUP:
         size = {0: 1, 1: 9, 2: 5, 3: 13, 0x16: 11, 0x1e: 19}.get(data[0], 0)
     elif group == CROP_GROUP and len(data) >= 15 and data[1] == 3:
-        growth_states = (*range(1, 8), 0xff)
-        size = 15 if (data[0] in range(1, 8) and data[6] in growth_states or
-                      data[0] == 0x64 and data[6] == 0xff) else 0
+        size = 15 if (1 <= data[0] <= 100 and data[6] == 0xff or
+                      1 <= data[0] <= 7 and 1 <= data[6] <= 7) else 0
     elif group == FURNITURE_GROUP:
-        size = {0: 1, 1: 5, 8: 5, 9: 9, 0x19: 13}.get(data[0], 0)
+        size = {0: 1, 1: 5, 8: 5, 9: 9, 0x11: 9, 0x19: 13}.get(data[0], 0)
         if data[0] == 3 and len(data) >= 6 and data[5] in (1, 2):
             size = 6 + 10 * data[5]
-        if data[0] in (9, 0x19) and len(data) >= size:
+        if data[0] in (9, 0x11, 0x19) and len(data) >= size:
             # Keep the item ID and clear the bed's saved occupant data.
             return size, b"\x01" + bytes(data[1:5])
     else:

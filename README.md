@@ -4,7 +4,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.3.4-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.3.5-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -13,7 +13,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-**v0.3.4-beta** fixes errors that could block transfers of bases with certain chests, doors, or signs. Named chests keep their labels even when you leave their contents behind. This update also supports more underground bases.
+**v0.3.5-beta** fixes export errors that could occur when a save contained certain beds or crops that were still growing.
 
 ## Choose your language
 
