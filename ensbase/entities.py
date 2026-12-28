@@ -356,7 +356,10 @@ def _animal_state_size(template: bytes, data: memoryview) -> int:
     elif template in PET_TEMPLATES:
         sizes = {4: 39}
     elif template in LIVESTOCK_TEMPLATES:
-        sizes = {4: 39, 6: 49}
+        sizes = {4: 39}
+        if len(data) >= 4:
+            # State 6 has an eight-byte optional field before the movement data.
+            sizes[6] = {0: 41, 1: 49}.get(data[3], 0)
     else:
         sizes = {}
     size = sizes.get(data[1], 0) if len(data) >= 2 else 0

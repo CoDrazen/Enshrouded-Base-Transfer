@@ -4,7 +4,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.3.6-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.3.7-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -13,7 +13,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-**v0.3.6-beta** fixes export errors in worlds containing certain containers placed by the game, Sparkworks devices, decorations, or livestock.
+**v0.3.7-beta** fixes an export error in some saves with livestock.
 
 ## Choose your language
 
@@ -89,6 +89,8 @@ If you imported more than once, the later backups have numbers on the end. Use t
 **What are the expected altar knowledge entries?** Enshrouded may add journal or tutorial entries after it loads the imported altar. The preview shows the entries it expects. The world’s Flame level stays the same.
 
 **Why does the preview say some items will move into chests?** Placing certain collection pieces in a display can complete an objective. The app can carry those pieces over in chests to preserve your quest progress.
+
+**Why are some chests invisible after I load the world?** If they still open normally, **fast-travel to a different base, then return**. This made the chests visible again in testing. Repeat the trip if the chests turn invisible again after rejoining.
 
 ## Report a problem
 
