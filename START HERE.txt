@@ -1,5 +1,5 @@
 Enshrouded Base Transfer
-Version 0.3.7-beta
+Version 0.3.8-beta
 
 Extract the entire archive into a folder you can write to. Keep the extracted
 files together. The app processes saves locally and runs offline.
@@ -34,6 +34,10 @@ Testing a transfer
    extras you want to bring. Check the preview and click Import base.
 4. The app makes a backup beside the selected file and then updates that file.
    Load the imported test world in Enshrouded to check the result.
+
+With Bring chest contents on, the preview shows when quest pieces need
+a Quest Pieces chest. Keep quest items on display starts off. Turning it on
+keeps the pieces in place and shows which collections may complete on load.
 
 Packages preserve the original coordinates. The preview checks placement and
 supported caps. An older save can be upgraded by loading it in Enshrouded 1.0.

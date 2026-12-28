@@ -4,7 +4,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.3.7-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.3.8-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -13,7 +13,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-**v0.3.7-beta** fixes an export error in some saves with livestock.
+**v0.3.8-beta** fixes export errors involving some storage, doors, workstations, and crops. It also adds dedicated storage for quest pieces and a switch to keep quest items on display.
 
 ## Choose your language
 
@@ -88,7 +88,9 @@ If you imported more than once, the later backups have numbers on the end. Use t
 
 **What are the expected altar knowledge entries?** Enshrouded may add journal or tutorial entries after it loads the imported altar. The preview shows the entries it expects. The world’s Flame level stays the same.
 
-**Why does the preview say some items will move into chests?** Placing certain collection pieces in a display can complete an objective. The app can carry those pieces over in chests to preserve your quest progress.
+**What is the Quest Pieces chest?** When you bring chest contents, the app puts pieces from unfinished collections in a **Quest Pieces** chest near the imported altar. It adds a second chest beside the first only if the pieces need more room. The preview shows how many chests are needed and warns if it cannot find a spot.
+
+**Can I keep quest items in their displays?** With **Bring chest contents** on, turn on **Keep quest items on display**. The switch starts off. The preview lists unfinished collections that the game may complete when you load the world. Already completed collections can keep their pieces on display with either setting.
 
 **Why are some chests invisible after I load the world?** If they still open normally, **fast-travel to a different base, then return**. This made the chests visible again in testing. Repeat the trip if the chests turn invisible again after rejoining.
 

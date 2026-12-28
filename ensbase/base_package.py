@@ -1,6 +1,7 @@
 """Export and import complete claims for the verified SV2C save layout."""
 
 from dataclasses import dataclass, replace
+from collections import defaultdict
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -15,20 +16,21 @@ from .container import (
     rebuild_container, replace_save_with_backup, u32, write_new_file,
 )
 from .entities import (
-    ANIMAL_GROUP, CHEST_GROUP, CROP_GROUP, LEGACY_TEMPLATES, OBJECT_NAMES, PLACED_GROUP_NAMES, STATION_GROUP,
-    STATION_INVENTORY_OFFSET,
+    ANIMAL_GROUP, CHEST_GROUP, CHEST_STATE, CROP_GROUP, LEGACY_TEMPLATES, OBJECT_NAMES, PLACED_GROUP_NAMES, STATION_GROUP,
     EntityTable, PlacedObject, PlacedSector, chest_inventories, object_positions, object_rotations_match,
-    object_string_keys, read_entities, read_placed_objects, storage_inventory_offset, storage_stack_count, storage_stacks,
+    object_string_keys, read_entities, read_placed_objects, station_inventory_offset, storage_inventory_offset,
+    storage_stack_count, storage_stacks,
     workstation_inventories,
     transplant_entities, validate_altar_record, validate_placed_objects,
 )
 from .placement_limits import check_placed_object_limits
+from .quest_placement import chest_transform, find_chest_positions
 from .voxel_package import (
     VOXEL_LENGTH_OFFSET, VOXEL_START, VoxelPackage, _world_knowledge,
     altar_voxel_package, audit_import, plan_placement, read_package, select_altar,
     verify_world_checksums,
 )
-from .world import Altar, World, is_older_world_format, parse_altar, parse_world, read_custom_strings
+from .world import Altar, VOXEL_METRES, World, is_older_world_format, parse_altar, parse_world, read_custom_strings
 
 
 BASE_FORMAT = "ensbase-base"
@@ -45,11 +47,13 @@ QUEST_DISPLAYS = {
     1902069142: (3380956198, "Alchemist wall hanging"),
     1095180478: (2756769208, "Drak relief"),
     171960142: (2127145500, "Pikemead statue"),
+    3205476444: (193963840, "Orrery display pillar"),
 }
-ORDINARY_CHESTS = frozenset((
-    213939880, 4044650321, 3642338342, 2463706463, 1302084846,
-    4204849649, 3681207826, 1788793277, 2834235854, 4157937420, 30818586,
-))
+QUEST_COLLECTION_NAMES = {193963840: "Orrery"}
+QUEST_CHEST_NAME = "Quest Pieces"
+QUEST_CHEST_SLOTS = CHEST_STATE[5] * 8
+QUEST_CHEST_PLACEMENT_ISSUE = "Could not find clear floor space near the imported altar for the Quest Pieces chests."
+QUEST_CHEST_CAPACITY_ISSUE = "The quest pieces would need more than two chests."
 
 
 @dataclass(frozen=True)
@@ -68,9 +72,13 @@ class BasePackage:
                    for obj in sector.objects)
 
     @property
+    def has_quest_display_contents(self) -> bool:
+        return next(_filled_quest_displays(self.placements), None) is not None
+
+    @property
     def workstation_stack_count(self) -> int:
-        return sum(obj.state[STATION_INVENTORY_OFFSET] for sector in self.placements if sector.group == STATION_GROUP
-                   for obj in sector.objects)
+        return sum(obj.state[station_inventory_offset(obj.state)]
+                   for sector in self.placements if sector.group == STATION_GROUP for obj in sector.objects)
 
     @property
     def animal_count(self) -> int:
@@ -338,67 +346,91 @@ def _select_extras(package: BasePackage, include_chest_contents: bool, include_a
     if not include_workstation_contents and package.workstation_stack_count:
         placements = tuple(
             replace(sector, objects=tuple(
-                replace(obj, state=obj.state[:STATION_INVENTORY_OFFSET] + b"\0")
-                if obj.state[STATION_INVENTORY_OFFSET] else obj for obj in sector.objects))
+                replace(obj, state=obj.state[:offset] + b"\0")
+                if obj.state[offset := station_inventory_offset(obj.state)] else obj for obj in sector.objects))
             if sector.group == STATION_GROUP else sector for sector in placements
         )
     return replace(package, placements=placements) if placements is not package.placements else package
 
 
-def _preserve_collection_progress(package: BasePackage, destination: World) -> tuple[BasePackage, dict | None]:
-    storage = {(i, j): obj for i, sector in enumerate(package.placements) if sector.group == CHEST_GROUP
-               for j, obj in enumerate(sector.objects) if storage_inventory_offset(obj.state) is not None}
-    quest_displays = {location: QUEST_DISPLAYS[item] for location, obj in storage.items()
-                      if storage_stack_count(obj.state) and (item := u32(obj.state, 1)) in QUEST_DISPLAYS}
+def _filled_quest_displays(placements):
+    for i, sector in enumerate(placements):
+        if sector.group == CHEST_GROUP:
+            for j, obj in enumerate(sector.objects):
+                # Only the full storage header carries the display item ID.
+                offset = storage_inventory_offset(obj.state)
+                if offset is not None and offset >= 6 and obj.state[offset]:
+                    if entry := QUEST_DISPLAYS.get(u32(obj.state, 1)):
+                        yield (i, j), obj, offset, entry
+
+
+def _prepare_quest_displays(package: BasePackage, destination: World,
+                            keep_on_display: bool) -> tuple[BasePackage, dict | None, list[dict]]:
+    quest_displays = list(_filled_quest_displays(package.placements))
     if not quest_displays:
-        return package, None
+        return package, None, []
     knowledge = _world_knowledge(destination)
+    pending = [(location, obj, offset, key, name) for location, obj, offset, (key, name) in quest_displays
+               if knowledge.get(key) != 1]
+    if not pending:
+        return package, None, []
+    if keep_on_display:
+        collections = {key: QUEST_COLLECTION_NAMES.get(key, name) for _, _, _, key, name in pending}
+        return package, None, [{"id": key, "label": label} for key, label in
+                               sorted(collections.items(), key=lambda entry: entry[1])]
+
     relocated = []
     names = set()
     states = {}
-    for location, (knowledge_id, name) in quest_displays.items():
-        if knowledge.get(knowledge_id) == 1:
-            continue
-        obj = storage[location]
+    for location, obj, offset, _, name in pending:
         relocated.extend(storage_stacks(obj.state))
-        states[location] = obj.state[:storage_inventory_offset(obj.state)] + b"\0"
+        states[location] = obj.state[:offset] + b"\0"
         names.add(name)
-    if not relocated:
-        return package, None
 
-    moved = len(relocated)
-    remaining = moved
-    pending = iter(relocated)
-    for location, obj in storage.items():
-        if u32(obj.state, 1) not in ORDINARY_CHESTS:
-            continue
-        existing = storage_stacks(obj.state)
-        occupied = {record[0] for record in existing}
-        inventory = storage_inventory_offset(obj.state)
-        free = [slot for slot in range(min(obj.state[inventory - 1] * 8, 255)) if slot not in occupied]
-        additions = [bytes((slot,)) + record[1:] for slot, record in zip(free, pending)]
-        if additions:
-            stacks = sorted(existing + additions)
-            states[location] = obj.state[:inventory] + bytes((len(stacks),)) + b"".join(stacks)
-            remaining -= len(additions)
-            if not remaining:
-                break
-    if remaining:
-        raise SaveFormatError(
-            "The imported chests need more free slots to store the quest pieces without completing their displays."
-        )
+    chest_count = (len(relocated) + QUEST_CHEST_SLOTS - 1) // QUEST_CHEST_SLOTS
+    summary = {"stacks": len(relocated), "displays": sorted(names), "chest_count": chest_count}
+    if chest_count > 2:
+        return package, {**summary, "placement_issue": QUEST_CHEST_CAPACITY_ISSUE}, []
+    positions = find_chest_positions(package.voxels, package.record, package.placements, chest_count)
+    if not positions:
+        return package, {**summary, "placement_issue": QUEST_CHEST_PLACEMENT_ISSUE}, []
+
+    section = destination.container.find("custom_strings")
+    strings = read_custom_strings(section) if section is not None else {}
+    strings.update(package.sign_texts)
+    if package.altar.display_name:
+        strings[int.from_bytes(package.record[38:46], "little")] = package.altar.display_name
+    label_key = int.from_bytes(sha256(package.altar.identity.bytes + QUEST_CHEST_NAME.encode()).digest()[:8], "little")
+    while not label_key or (label_key in strings and strings[label_key] != QUEST_CHEST_NAME):
+        label_key = (label_key + 1) % (1 << 64)
+    labels = dict(package.sign_texts)
+    labels[label_key] = QUEST_CHEST_NAME
+
+    template = LEGACY_TEMPLATES[CHEST_GROUP][0]
+    header = b"\x09" + CHEST_STATE[1:5] + struct.pack("<Q", label_key) + CHEST_STATE[5:]
+    new_chests = defaultdict(list)
+    for index, position in enumerate(positions):
+        offset = index * QUEST_CHEST_SLOTS
+        stacks = relocated[offset:offset + QUEST_CHEST_SLOTS]
+        state = header + bytes((len(stacks),)) + b"".join(bytes((slot,)) + stack[1:]
+                                                         for slot, stack in enumerate(stacks))
+        origin, transform = chest_transform(position)
+        new_chests[origin].append(PlacedObject(template, transform, state))
 
     placements = tuple(
         replace(sector, objects=tuple(
             replace(obj, state=states[i, j]) if (i, j) in states else obj
-            for j, obj in enumerate(sector.objects)))
+            for j, obj in enumerate(sector.objects)) + tuple(new_chests.pop(sector.origin, ())))
         if sector.group == CHEST_GROUP else sector
         for i, sector in enumerate(package.placements)
     )
-    return replace(package, placements=placements), {"stacks": moved, "displays": sorted(names)}
+    placements += tuple(PlacedSector(CHEST_GROUP, origin, tuple(objects)) for origin, objects in new_chests.items())
+    summary["chest_positions"] = [tuple(value * VOXEL_METRES for value in point) for point in positions]
+    return replace(package, placements=placements, sign_texts=tuple(sorted(labels.items()))), summary, []
 
 
-def _stage_import(package: BasePackage, destination: World, entities: EntityTable) -> bytes:
+def _stage_import(package: BasePackage, destination: World, entities: EntityTable, *,
+                  keep_quest_items_on_display: bool) -> bytes:
     count = len(destination.altars)
     meta = destination.container.require("world_metadata")
     name_length = u32(meta.data, 0x47)
@@ -452,7 +484,8 @@ def _stage_import(package: BasePackage, destination: World, entities: EntityTabl
     if world.container.require(entity.name).payload() != body:
         raise SaveFormatError("Rebuilt entity section does not match the transfer")
     audit = audit_base_import(package, destination, world, include_chest_contents=True, include_animals=True,
-                              include_crops=True, include_workstation_contents=True)
+                              include_crops=True, include_workstation_contents=True,
+                              keep_quest_items_on_display=keep_quest_items_on_display)
     if not audit["passed"] or audit["knowledge_added"]:
         raise SaveFormatError("The staged import did not preserve the destination before game load")
     return rebuilt
@@ -460,21 +493,25 @@ def _stage_import(package: BasePackage, destination: World, entities: EntityTabl
 
 def plan_base_import(package: BasePackage, destination: World, *, include_chest_contents: bool = False,
                      include_animals: bool = False, include_crops: bool = False,
-                     include_workstation_contents: bool = False) -> dict:
+                     include_workstation_contents: bool = False, keep_quest_items_on_display: bool = False) -> dict:
     package = _select_extras(package, include_chest_contents, include_animals, include_crops,
                              include_workstation_contents)
     plan, entities = _preflight_import(package, destination)
     try:
-        package, relocation = _preserve_collection_progress(package, destination)
+        package, relocation, collections = _prepare_quest_displays(package, destination, keep_quest_items_on_display)
     except (SaveFormatError, DependencyUnavailable) as exc:
         plan["blockers"].append(str(exc))
     else:
+        if collections:
+            plan["quest_collections_may_complete"] = collections
         if relocation:
             plan["quest_display_contents_moved"] = relocation
+            if issue := relocation.get("placement_issue"):
+                plan["blockers"].append(issue)
     if plan["conflicts"] or plan["blockers"]:
         return plan
     try:
-        _stage_import(package, destination, entities)
+        _stage_import(package, destination, entities, keep_quest_items_on_display=keep_quest_items_on_display)
     except (SaveFormatError, DependencyUnavailable) as exc:
         plan["blockers"] = [str(exc)]
     else:
@@ -482,37 +519,44 @@ def plan_base_import(package: BasePackage, destination: World, *, include_chest_
     return plan
 
 
-def _prepare_import(package: BasePackage, destination: World, output: Path) -> tuple[bytes, dict]:
+def _prepare_import(package: BasePackage, destination: World, output: Path, *,
+                    keep_quest_items_on_display: bool) -> tuple[bytes, dict]:
     plan, entities = _preflight_import(package, destination)
     blockers = list(plan["blockers"])
     if plan["conflicts"]:
         blockers.insert(0, "Destination has an overlapping claim or duplicate altar GUID")
     if blockers:
         raise SaveFormatError("\n".join(blockers))
-    package, relocation = _preserve_collection_progress(package, destination)
-    rebuilt = _stage_import(package, destination, entities)
+    package, relocation, collections = _prepare_quest_displays(package, destination, keep_quest_items_on_display)
+    if relocation and (issue := relocation.get("placement_issue")):
+        raise SaveFormatError(issue)
+    rebuilt = _stage_import(package, destination, entities, keep_quest_items_on_display=keep_quest_items_on_display)
     return rebuilt, {
         **package.info(), "output": str(output), "destination_name": destination.name,
         "destination_altar_count": len(destination.altars) + 1,
         "expected_knowledge_on_load": plan["predicted_altar_knowledge_additions"],
         "quest_display_contents_moved": relocation,
+        "quest_collections_may_complete": collections,
     }
 
 
 def import_base(package: BasePackage, destination: World, output: Path, *,
                 include_chest_contents: bool = False, include_animals: bool = False,
-                include_crops: bool = False, include_workstation_contents: bool = False) -> dict:
+                include_crops: bool = False, include_workstation_contents: bool = False,
+                keep_quest_items_on_display: bool = False) -> dict:
     """Write a distinct output path when an explicit copy is wanted."""
     package = _select_extras(package, include_chest_contents, include_animals, include_crops,
                              include_workstation_contents)
-    rebuilt, result = _prepare_import(package, destination, output)
+    rebuilt, result = _prepare_import(package, destination, output,
+                                      keep_quest_items_on_display=keep_quest_items_on_display)
     write_new_file(output, rebuilt)
     return result
 
 
 def replace_base_save(package: BasePackage, path: Path, *, expected_fingerprint: str | None = None,
                       include_chest_contents: bool = False, include_animals: bool = False,
-                      include_crops: bool = False, include_workstation_contents: bool = False) -> dict:
+                      include_crops: bool = False, include_workstation_contents: bool = False,
+                      keep_quest_items_on_display: bool = False) -> dict:
     """Prepare a transfer from the current save and replace it only after backing it up."""
     path = path.resolve(strict=True)
     original = read_save_bytes(path)
@@ -521,18 +565,23 @@ def replace_base_save(package: BasePackage, path: Path, *, expected_fingerprint:
     destination = parse_world(parse_container(original))
     package = _select_extras(package, include_chest_contents, include_animals, include_crops,
                              include_workstation_contents)
-    rebuilt, result = _prepare_import(package, destination, path)
+    rebuilt, result = _prepare_import(package, destination, path,
+                                      keep_quest_items_on_display=keep_quest_items_on_display)
     backup = replace_save_with_backup(path, original, rebuilt)
     return {**result, "backup": str(backup)}
 
 
 def audit_base_import(package: BasePackage, before: World, after: World, *,
                       include_chest_contents: bool = False, include_animals: bool = False,
-                      include_crops: bool = False, include_workstation_contents: bool = False, **options) -> dict:
+                      include_crops: bool = False, include_workstation_contents: bool = False,
+                      keep_quest_items_on_display: bool = False, **options) -> dict:
     package = _select_extras(package, include_chest_contents, include_animals, include_crops,
                              include_workstation_contents)
-    package, relocation = _preserve_collection_progress(package, before)
-    result = audit_import(package.voxels, before, after, **options)
+    package, relocation, collections = _prepare_quest_displays(package, before, keep_quest_items_on_display)
+    if relocation and (issue := relocation.get("placement_issue")):
+        raise SaveFormatError(issue)
+    result = audit_import(package.voxels, before, after,
+                          expected_collection_ids={entry["id"] for entry in collections}, **options)
     imported = next((altar for altar in after.altars if altar.identity == package.altar.identity), None)
     placements = (read_placed_objects(read_entities(after), imported, include_chest_contents=True,
                                       include_animals=True, include_crops=True, include_workstation_contents=True)
@@ -557,6 +606,8 @@ def audit_base_import(package: BasePackage, before: World, after: World, *,
     result["workstation_contents_match_selection"] = workstation_contents_match
     if relocation:
         result["quest_display_contents_moved"] = relocation
+    if collections:
+        result["quest_collections_may_complete"] = collections
     result["livestock_and_fish_match_selection"] = animals_match
     strings = after.container.find("custom_strings")
     names = read_custom_strings(strings) if package.sign_texts and strings is not None else {}

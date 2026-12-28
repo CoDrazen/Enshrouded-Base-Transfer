@@ -257,9 +257,13 @@ def _read_inventory(data: memoryview, offset: int, error: str, *,
 
 
 def _read_station_state(data: memoryview, error: str, *, include_contents: bool = False) -> tuple[int, bytes]:
-    if len(data) < 37 or data[0] != 1 or data[5] > 1:
+    if not data or data[0] not in (0, 1):
         raise SaveFormatError(error)
-    first_list = 11 + 8 * data[5]
+    # Some stations omit the optional four-byte item ID.
+    header_size = 1 + 4 * data[0]
+    if len(data) < station_inventory_offset(data) + 1 or data[header_size] > 1:
+        raise SaveFormatError(error)
+    first_list = header_size + 6 + 8 * data[header_size]
     second_list = first_list + 5 + 5 * data[first_list]
     if second_list >= len(data):
         raise SaveFormatError(error)
@@ -268,9 +272,9 @@ def _read_station_state(data: memoryview, error: str, *, include_contents: bool 
         raise SaveFormatError(error)
     size, _ = _read_inventory(data, inventory_marker + 1, error)
     # Reset the crafting state while retaining any explicitly selected inventory.
-    idle_state = bytes(data[:5]) + bytes(12) + STATION_IDLE_CLOCK + STATION_IDLE_SUFFIX
+    idle_state = bytes(data[:header_size]) + bytes(12) + STATION_IDLE_CLOCK + STATION_IDLE_SUFFIX
     if include_contents:
-        return size, idle_state[:STATION_INVENTORY_OFFSET] + bytes(data[inventory_marker + 1:size])
+        return size, idle_state[:-1] + bytes(data[inventory_marker + 1:size])
     return size, idle_state
 
 
@@ -284,10 +288,10 @@ def _read_object_state(group: bytes, data: memoryview, *,
         # World-owned containers can have this state in the same sector stream.
         if not placed_by_player and data[:4] == b"\x06\x03\x01\x00":
             return 4, bytes(data[:4])
-        if not placed_by_player and data[:2] == b"\x00\x01":
+        if data[:2] in (b"\x00\x01", b"\x02\x01"):
             size, _ = _read_inventory(data, 2, error)
-            return size, bytes(data[:size])
-        if data[:3] in (b"\0\x01\0", b"\0\0\0", b"\x02\x01\0"):
+            return size, bytes(data[:size]) if include_contents or not placed_by_player else bytes(data[:2]) + b"\0"
+        if data[:3] == b"\0\0\0":
             return 3, bytes(data[:3])
         # Optional chest fields, including its name key, precede the row count.
         inventory = STORAGE_INVENTORY_OFFSETS.get(data[0])
@@ -315,8 +319,9 @@ def _read_object_state(group: bytes, data: memoryview, *,
             size = {3: 16, 0x0b: 24}.get(data[1], size)
         if not size and data[2] == 0:
             size = {
-                b"\x00\x02": 8, b"\x01\x02": 8, b"\x00\x0b": 20, b"\x01\x0b": 20, b"\x01\x12": 9,
-                b"\x00\x13": 13, b"\x00\x21": 11, b"\x00\x40": 12, b"\x01\x40": 12, b"\x01\x41": 16,
+                b"\x00\x02": 8, b"\x01\x02": 8, b"\x01\x04": 14, b"\x00\x0b": 20, b"\x01\x0b": 20,
+                b"\x00\x12": 9, b"\x01\x12": 9, b"\x00\x13": 13, b"\x01\x13": 13, b"\x00\x21": 11,
+                b"\x00\x40": 12, b"\x01\x40": 12, b"\x01\x41": 16,
                 b"\x00\x83": 25, b"\x00\x8b": 33, b"\x01\x8b": 33,
             }.get(bytes(data[:2]), 0)
             # Sparkworks trigger zones can include an extra eight-byte field.
@@ -328,7 +333,10 @@ def _read_object_state(group: bytes, data: memoryview, *,
         size = {0: 1, 1: 9, 2: 5, 3: 13, 0x16: 11, 0x1e: 19}.get(data[0], 0)
     elif group == CROP_GROUP and len(data) >= 15 and data[1] == 3:
         size = 15 if (1 <= data[0] <= 100 and data[6] == 0xff or
-                      1 <= data[0] <= 7 and 1 <= data[6] <= 7) else 0
+                      1 <= data[0] <= 7 and 1 <= data[6] <= 7 or
+                      data[0] == data[6] == 100) else 0
+    elif group == CROP_GROUP and len(data) >= 11 and data[1] == 2:
+        size = 11 if 1 <= data[0] <= 7 and data[2] == 0xff else 0
     elif group == FURNITURE_GROUP:
         size = {0: 1, 1: 5, 8: 5, 9: 9, 0x11: 9, 0x19: 13}.get(data[0], 0)
         if data[:2] == b"\x02\x01":
@@ -557,13 +565,19 @@ def chest_inventories(placements: tuple[PlacedSector, ...]) -> Counter:
 
 def workstation_inventories(placements: tuple[PlacedSector, ...]) -> Counter:
     return Counter((obj.template, _position(sector.origin, obj.transform),
-                    tuple(sorted(_read_inventory(memoryview(obj.state), STATION_INVENTORY_OFFSET,
+                    tuple(sorted(_read_inventory(memoryview(obj.state), offset,
                                                 "Invalid workstation inventory.")[1])))
                    for sector in placements if sector.group == STATION_GROUP
-                   for obj in sector.objects if obj.state[STATION_INVENTORY_OFFSET])
+                   for obj in sector.objects if obj.state[offset := station_inventory_offset(obj.state)])
+
+
+def station_inventory_offset(state: bytes | memoryview) -> int:
+    return STATION_INVENTORY_OFFSET - 4 * (state[0] == 0)
 
 
 def storage_inventory_offset(state: bytes) -> int | None:
+    if state[:2] in (b"\x00\x01", b"\x02\x01"):
+        return 2
     return STORAGE_INVENTORY_OFFSETS.get(state[0]) if state else None
 
 

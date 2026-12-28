@@ -81,17 +81,12 @@ def _validate_voxels(voxels: bytes, minimum: tuple, maximum: tuple) -> int:
             for lo, hi in zip(minimum, maximum)]
     missing = {(x, y, z) for z in axes[2] for y in axes[1] for x in axes[0]}
     lower = tuple((lo - 1) // CHUNK_EDGE * CHUNK_EDGE for lo in minimum)
-    offset = CHUNKS_START
     previous = (-1, -1, -1)
     count = 0
-    while offset < len(voxels):
-        if len(voxels) - offset < 8:
-            raise SaveFormatError("Truncated voxel chunk header")
-        x, packed_y, z, kind = struct.unpack_from("<4H", voxels, offset)
-        y = packed_y if packed_y < 32768 else packed_y - 65536
-        position = (x, y, z)
+    for position, kind, _ in _voxel_chunks(voxels):
+        x, y, z = position
         # The save orders chunks by the packed height, including for negative Y.
-        order = (z, packed_y, x)
+        order = (z, y & 0xffff, x)
         # Some saves also store chunks that touch a chunk-aligned face.
         if (kind != 6 or order <= previous or
                 any(value % CHUNK_EDGE or not lo <= value <= hi
@@ -100,10 +95,24 @@ def _validate_voxels(voxels: bytes, minimum: tuple, maximum: tuple) -> int:
         missing.discard(position)
         previous = order
         count += 1
+    if missing:
+        raise SaveFormatError(f"Missing or invalid voxel chunk at {min(missing)}")
+    return count
+
+
+def _voxel_chunks(voxels: bytes):
+    """Walk each chunk and give the byte offsets of its 8-voxel sub-blocks."""
+    offset = CHUNKS_START
+    while offset < len(voxels):
+        if len(voxels) - offset < 8:
+            raise SaveFormatError("Truncated voxel chunk header")
+        x, y, z, kind = struct.unpack_from("<HhHH", voxels, offset)
         offset += 8
+        blocks = []
         for _ in range(SUBBLOCK_COUNT):
             if offset >= len(voxels):
                 raise SaveFormatError("Truncated voxel sub-block")
+            blocks.append(offset)
             tag = voxels[offset]
             offset += 1
             if tag >= 0xC0:
@@ -113,9 +122,7 @@ def _validate_voxels(voxels: bytes, minimum: tuple, maximum: tuple) -> int:
                 offset += 1 + size
                 if size < 3 or offset > len(voxels):
                     raise SaveFormatError("Invalid mixed voxel sub-block length")
-    if missing:
-        raise SaveFormatError(f"Missing or invalid voxel chunk at {min(missing)}")
-    return count
+        yield (x, y, z), kind, blocks
 
 
 def verify_world_checksums(world: World) -> None:
@@ -309,7 +316,8 @@ def _altar_knowledge_additions(knowledge: dict[int, int], altars: tuple[Altar, .
 
 
 def audit_import(package: VoxelPackage, before: World, after: World, *,
-                 allow_knowledge_ids: Collection[int] | None = None) -> dict:
+                 allow_knowledge_ids: Collection[int] | None = None,
+                 expected_collection_ids: Collection[int] = ()) -> dict:
     """Check persisted voxel data and observed progression on an isolated save copy."""
     verify_world_checksums(before)
     verify_world_checksums(after)
@@ -338,15 +346,20 @@ def audit_import(package: VoxelPackage, before: World, after: World, *,
                                if new_knowledge[key] != old_knowledge[key])
     incoming_level = ALTAR_LEVELS[package.maximum[0] - package.minimum[0]]
     predicted = _altar_knowledge_additions(old_knowledge, before.altars, incoming_level)
-    expected_ids = {entry["id"] for entry in predicted or ()}
+    collection_ids = set(expected_collection_ids)
+    expected_ids = {entry["id"] for entry in predicted or ()} | collection_ids
     if allow_knowledge_ids is not None:
         expected_ids.intersection_update(allow_knowledge_ids)
+        collection_ids.intersection_update(allow_knowledge_ids)
     knowledge_allowed = {key for key in knowledge_added & expected_ids if new_knowledge[key] == 1}
     knowledge_unexpected = knowledge_added - knowledge_allowed
+    allowed_changes = {key for key in knowledge_changed if key in collection_ids and
+                       old_knowledge[key] == 0 and new_knowledge[key] == 1}
+    unexpected_changes = set(knowledge_changed) - allowed_changes
     return {
         "passed": (same_world and old_altars_preserved and imported_matches and
                    flame_before == flame_after and
-                   not (knowledge_unexpected or knowledge_removed or knowledge_changed)),
+                   not (knowledge_unexpected or knowledge_removed or unexpected_changes)),
         "same_world": same_world,
         "existing_altars_preserved": old_altars_preserved,
         "added_altar_and_voxels_match_package": imported_matches,
@@ -357,4 +370,5 @@ def audit_import(package: VoxelPackage, before: World, after: World, *,
         "knowledge_unexpected_additions": sorted(knowledge_unexpected),
         "knowledge_removed": sorted(knowledge_removed),
         "knowledge_changed": knowledge_changed,
+        "knowledge_allowed_changes": sorted(allowed_changes),
     }

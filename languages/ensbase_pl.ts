@@ -100,8 +100,12 @@
         <translation>Pakiet zawiera zwierzę, którego typu nie obsługuje przenoszenie zwierząt i ryb.</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>Importowane skrzynie potrzebują więcej miejsca na przedmioty z zadań, aby nie ukończyć powiązanych ekspozycji.</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>W pobliżu importowanego ołtarza brakuje wolnego miejsca na skrzynie „Quest Pieces”.</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>Do przechowania przedmiotów związanych z zadaniami potrzeba więcej niż dwóch skrzyń.</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>Płaskorzeźba Draka</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>Zostaw przedmioty zadań na ekspozycji</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>Włącz „Przenieś zawartość skrzyń”, aby użyć tej opcji.</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>Podczas wczytywania świata gra może ukończyć te kolekcje. {collections}.</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>Model Układu Słonecznego</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>Postument modelu Układu Słonecznego</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>Skrzynie zostaną przeniesione puste</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>Przedmioty z zadań z tych ekspozycji zostaną przeniesione do skrzyń, aby zachować postępy zadań. {displays}.</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>Potrzebne skrzynie „Quest Pieces” w pobliżu ołtarza · {count}
+Przedmioty z tych ekspozycji trafią do skrzyń, aby zachować postęp zadań. {displays}.</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>

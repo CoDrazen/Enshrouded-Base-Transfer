@@ -50,6 +50,7 @@ QLabel#badge[tone="ready"] { background: #213e33; color: #b3efd1; }
 QLabel#badge[tone="blocked"] { background: #492c2c; color: #f7bbb2; }
 QLabel#checks[tone="blocked"], QLabel#footerStatus[tone="blocked"] { color: #f7bbb2; }
 QLabel#checkValue[tone="blocked"] { color: #f7bbb2; }
+QLabel#collectionWarning { color: #f0bc80; }
 QLabel#footerStatus[tone="ready"] { color: #a9e6c7; }
 QFrame#panel { background: #1a2225; border: 1px solid #303d41; border-radius: 14px; }
 QFrame#line { min-height: 1px; max-height: 1px; background: #333e41; border: none; }
@@ -144,7 +145,8 @@ PROBLEM_MESSAGES = {message.source: message for message in (
     msg("Cannot verify destination altar knowledge for this import"),
     msg("An incoming altar name or sign conflicts with text in the destination world."),
     msg("This package contains an animal outside the supported livestock and fish records."),
-    msg("The imported chests need more free slots to store the quest pieces without completing their displays."),
+    msg("Could not find clear floor space near the imported altar for the Quest Pieces chests."),
+    msg("The quest pieces would need more than two chests."),
     msg("Destination has an overlapping claim or duplicate altar GUID"),
     msg("The destination changed since preview. Select it again to refresh."),
     msg("The destination changed while the import was being prepared."),
@@ -205,7 +207,9 @@ KNOWLEDGE_LABELS = {
 }
 DISPLAY_NAMES = {message.source: message for message in (
     msg("Alchemist wall hanging"), msg("Drak relief"), msg("Pikemead statue"),
+    msg("Orrery display pillar"),
 )}
+COLLECTION_NAMES = {**DISPLAY_NAMES, "Orrery": msg("Orrery")}
 
 
 def windows_saved_games() -> Path:
@@ -897,6 +901,11 @@ class TransferWindow(QMainWindow):
         self.import_crops.hide()
         self.import_crops.toggled.connect(self._refresh_preview)
         layout.addWidget(self.import_crops)
+        self.keep_quest_items_on_display = ExtrasSwitch(msg("Keep quest items on display"))
+        localized(self.keep_quest_items_on_display, msg("Turn on Bring chest contents to use this option."), "setToolTip")
+        self.keep_quest_items_on_display.hide()
+        self.keep_quest_items_on_display.toggled.connect(self._refresh_preview)
+        layout.addWidget(self.keep_quest_items_on_display)
         return frame
 
     def _build_preview(self):
@@ -951,6 +960,9 @@ class TransferWindow(QMainWindow):
         self.storage = label("", "muted", wrap=True)
         self.storage.hide()
         layout.addWidget(self.storage)
+        self.collection_warning = label("", "collectionWarning", wrap=True)
+        self.collection_warning.hide()
+        layout.addWidget(self.collection_warning)
         layout.addWidget(divider())
 
         layout.addWidget(label(msg("Expected altar knowledge on load"), "sectionTitle", wrap=True))
@@ -1013,7 +1025,7 @@ class TransferWindow(QMainWindow):
             return
         self._source_world = self._source_package = None
         options = (self.import_chest_contents, self.import_workstation_contents, self.import_animals,
-                   self.import_crops)
+                   self.import_crops, self.keep_quest_items_on_display)
         self.import_extras_divider.hide()
         for option in options:
             option.blockSignals(True)
@@ -1043,6 +1055,7 @@ class TransferWindow(QMainWindow):
                     localized(self.import_chest_contents, msg(
                         "Bring chest contents ({count})", count=stack_count(source.chest_stack_count)))
                     self.import_chest_contents.show()
+                    self.keep_quest_items_on_display.setVisible(source.has_quest_display_contents)
                 if source.workstation_stack_count:
                     localized(self.import_workstation_contents, msg(
                         "Bring workstation contents ({count})", count=stack_count(source.workstation_stack_count)))
@@ -1091,6 +1104,7 @@ class TransferWindow(QMainWindow):
         self._output = None
         self.folder_button.hide()
         self.storage.hide()
+        self.collection_warning.hide()
         self.check_rows.hide()
         self.checks.show()
         self._show_knowledge(None)
@@ -1098,6 +1112,11 @@ class TransferWindow(QMainWindow):
         source = self._source_world
         source_package = self._source_package
         include_contents = self.import_chest_contents.isChecked()
+        if not include_contents and self.keep_quest_items_on_display.isChecked():
+            self.keep_quest_items_on_display.blockSignals(True)
+            self.keep_quest_items_on_display.setChecked(False)
+            self.keep_quest_items_on_display.blockSignals(False)
+        keep_on_display = include_contents and self.keep_quest_items_on_display.isChecked()
         include_workstation_contents = self.import_workstation_contents.isChecked()
         include_animals = self.import_animals.isChecked()
         include_crops = self.import_crops.isChecked()
@@ -1135,7 +1154,8 @@ class TransferWindow(QMainWindow):
                     return None, plan
             return package, plan_base_import(package, destination, include_chest_contents=include_contents,
                                              include_animals=include_animals, include_crops=include_crops,
-                                             include_workstation_contents=include_workstation_contents)
+                                             include_workstation_contents=include_workstation_contents,
+                                             keep_quest_items_on_display=keep_on_display)
 
         self._status(msg("Checking saves"), "neutral")
         localized(self.checks, msg("Checking where the base fits and whether an altar slot is free…"))
@@ -1208,10 +1228,18 @@ class TransferWindow(QMainWindow):
         if moved := plan.get("quest_display_contents_moved"):
             displays = JoinedText(", ", tuple(DISPLAY_NAMES.get(name, name) for name in moved["displays"]))
             object_note = JoinedText("\n", (object_note, msg(
-                "Quest pieces from these displays move into chests to preserve quest progress. {displays}.",
-                displays=displays)))
+                "Quest Pieces chests needed near the altar · {count}\n"
+                "Items from these displays go in the chests to preserve quest progress. {displays}.",
+                count=moved["chest_count"], displays=displays)))
         localized(self.storage, object_note)
         self.storage.setVisible(self._package is not None)
+        collections = plan.get("quest_collections_may_complete")
+        if collections:
+            names = tuple(entry["label"] for entry in collections)
+            localized(self.collection_warning, msg(
+                "The game may complete these collections on load. {collections}.",
+                collections=JoinedText(", ", tuple(COLLECTION_NAMES.get(name, name) for name in names))))
+        self.collection_warning.setVisible(bool(collections))
         self._message(msg("Makes a backup of this world save, then updates it.") if ready else
                       msg("Resolve the checks above or choose another save."))
         self._update_inputs()
@@ -1247,9 +1275,12 @@ class TransferWindow(QMainWindow):
         box.setWindowTitle(render(msg("Import base")))
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(render(msg("Import {base} into {world}?", base=base_name, world=self._destination.name)))
-        box.setInformativeText(render(msg("Close Enshrouded or the server before continuing. The app will "
-                                          "save a backup of this world file in the same folder, then update it."
-                                          "\n\n{path}", path=str(self._destination_path))))
+        details = render(msg("Close Enshrouded or the server before continuing. The app will "
+                             "save a backup of this world file in the same folder, then update it."
+                             "\n\n{path}", path=str(self._destination_path)))
+        if self._plan.get("quest_collections_may_complete"):
+            details += "\n\n" + self.collection_warning.text()
+        box.setInformativeText(details)
         confirm = box.addButton(render(msg("Import base")), QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(QMessageBox.StandardButton.Cancel)
         cancel.setText(render(msg("Cancel")))
@@ -1265,6 +1296,7 @@ class TransferWindow(QMainWindow):
         path = self._destination_path
         fingerprint = self._destination.container.fingerprint
         include_contents = self.import_chest_contents.isChecked()
+        keep_on_display = include_contents and self.keep_quest_items_on_display.isChecked()
         include_workstation_contents = self.import_workstation_contents.isChecked()
         include_animals = self.import_animals.isChecked()
         include_crops = self.import_crops.isChecked()
@@ -1274,7 +1306,8 @@ class TransferWindow(QMainWindow):
                 return replace_base_save(package, path, expected_fingerprint=fingerprint,
                                          include_chest_contents=include_contents, include_animals=include_animals,
                                          include_crops=include_crops,
-                                         include_workstation_contents=include_workstation_contents)
+                                         include_workstation_contents=include_workstation_contents,
+                                         keep_quest_items_on_display=keep_on_display)
             except DestinationChanged as exc:
                 return exc
 
@@ -1334,6 +1367,7 @@ class TransferWindow(QMainWindow):
         self.source_button.setEnabled(idle)
         self.destination_button.setEnabled(idle)
         self.import_chest_contents.setEnabled(idle)
+        self.keep_quest_items_on_display.setEnabled(idle and self.import_chest_contents.isChecked())
         self.import_workstation_contents.setEnabled(idle)
         self.import_animals.setEnabled(idle)
         self.import_crops.setEnabled(idle)

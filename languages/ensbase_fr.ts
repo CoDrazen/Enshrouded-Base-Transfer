@@ -100,8 +100,12 @@
         <translation>Le paquet contient un animal dont le type n’est pas pris en charge par le transfert de bétail et de poissons.</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>Les coffres importés doivent avoir plus de place pour ranger les objets de quête sans valider leurs présentoirs.</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>Aucun espace libre au sol près de l’autel importé n’a été trouvé pour les coffres « Quest Pieces ».</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>Il faudrait plus de deux coffres pour ranger les objets de quête.</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>Relief de Drak</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>Laisser les objets de quête exposés</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>Activez « Importer le contenu des coffres » pour utiliser cette option.</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>Le jeu peut terminer ces collections au chargement du monde. {collections}.</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>Planétaire</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>Socle du planétaire</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>Les coffres sont transférés vides</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>Pour préserver la progression des quêtes, les objets de quête de ces présentoirs sont transférés dans des coffres. {displays}.</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>Coffres « Quest Pieces » nécessaires près de l’autel · {count}
+Les objets de ces présentoirs vont dans les coffres pour conserver la progression des quêtes. {displays}.</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>

@@ -100,8 +100,12 @@
         <translation>В пакете есть животное, тип которого не поддерживается при переносе скота и рыбы.</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>В импортированных сундуках нужно больше свободных мест, чтобы сохранить предметы заданий без завершения коллекций.</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>Рядом с импортируемым алтарём не нашлось свободного места на полу для сундуков «Quest Pieces».</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>Для предметов заданий потребуется больше двух сундуков.</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>Барельеф Драка</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>Оставить предметы заданий на выставке</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>Включите перенос содержимого сундуков, чтобы использовать эту настройку.</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>При загрузке мира игра может завершить эти коллекции. {collections}.</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>Модель планет</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>Пьедестал для модели планет</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>Сундуки переносятся пустыми</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>Предметы заданий из этих экспозиций перемещаются в сундуки, чтобы сохранить прогресс заданий. {displays}.</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>Нужно сундуков «Quest Pieces» рядом с алтарём · {count}
+Предметы с этих стендов помещаются в сундуки, чтобы сохранить прогресс заданий. {displays}.</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>

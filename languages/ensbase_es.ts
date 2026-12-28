@@ -100,8 +100,12 @@
         <translation>El paquete contiene un animal cuyo tipo no es compatible con la transferencia de ganado y peces.</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>Los cofres importados necesitan más espacio para guardar los objetos de misión sin completar sus expositores.</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>No se encontró espacio libre en el suelo cerca del altar importado para los cofres «Quest Pieces».</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>Se necesitarían más de dos cofres para guardar los objetos de misión.</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>Relieve de Drak</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>Mantener expuestos los objetos de misión</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>Activa «Traer el contenido de los cofres» para usar esta opción.</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>El juego puede completar estas colecciones al cargar el mundo. {collections}.</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>Planetario</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>Pedestal del planetario</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>Los cofres se transfieren vacíos</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>Para conservar el progreso de las misiones, los objetos de misión de estos expositores se trasladan a los cofres. {displays}.</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>Cofres «Quest Pieces» necesarios cerca del altar · {count}
+Los objetos de estos expositores se guardan en los cofres para conservar el progreso de las misiones. {displays}.</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>

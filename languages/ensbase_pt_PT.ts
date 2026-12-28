@@ -100,8 +100,12 @@
         <translation>O pacote contém um animal cujo tipo não é suportado pela transferência de animais de criação e peixes.</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>Os baús importados precisam de mais espaço para guardar os objetos de missão sem completar os seus expositores.</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>Não foi encontrado espaço livre no chão perto do altar importado para os baús «Quest Pieces».</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>Seriam necessários mais de dois baús para guardar os itens de missão.</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>Relevo de Drak</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>Manter os itens de missão expostos</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>Ative «Trazer o conteúdo dos baús» para usar esta opção.</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>Ao carregar o mundo, o jogo pode concluir estas coleções. {collections}.</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>Planetário</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>Pedestal do planetário</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>Os baús são transferidos vazios</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>Para preservar o progresso das missões, os objetos de missão destes expositores passam para os baús. {displays}.</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>Baús «Quest Pieces» necessários perto do altar · {count}
+Os itens destes expositores vão para os baús para preservar o progresso das missões. {displays}.</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>

@@ -100,8 +100,12 @@
         <translation>이 패키지에는 이동을 지원하지 않는 종류의 동물이 있습니다.</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>전시 목표를 완료하지 않고 퀘스트 아이템을 보관하려면 가져올 상자에 빈칸이 더 필요합니다.</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>가져올 제단 근처에 ‘Quest Pieces’ 상자를 놓을 빈 바닥 공간을 찾지 못했습니다.</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>퀘스트 아이템을 보관하려면 상자가 세 개 이상 필요합니다.</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>드라크 부조</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>퀘스트 아이템을 전시대에 유지</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>이 옵션을 사용하려면 ‘상자 내용물 가져오기’를 켜세요.</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>월드를 불러올 때 게임이 다음 수집을 완료할 수 있습니다. {collections}.</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>태양계 모형</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>태양계 모형 전시대</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>상자는 빈 상태로 옮겨집니다</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>퀘스트 진행도를 유지하기 위해 다음 전시대의 퀘스트 아이템을 상자로 옮깁니다. {displays}.</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>제단 근처에 필요한 ‘Quest Pieces’ 상자 · {count}개
+퀘스트 진행 상황을 유지하기 위해 다음 전시대의 아이템을 상자에 보관합니다. {displays}.</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>

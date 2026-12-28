@@ -100,8 +100,12 @@
         <translation>此基地包包含不支持转移的牲畜或鱼类数据。</translation>
     </message>
     <message>
-        <source>The imported chests need more free slots to store the quest pieces without completing their displays.</source>
-        <translation>导入的箱子需要更多空位，以便存放任务物品而不完成对应的陈列目标。</translation>
+        <source>Could not find clear floor space near the imported altar for the Quest Pieces chests.</source>
+        <translation>在导入的祭坛附近找不到可放置“Quest Pieces”宝箱的空地。</translation>
+    </message>
+    <message>
+        <source>The quest pieces would need more than two chests.</source>
+        <translation>存放这些任务物品需要两个以上的宝箱。</translation>
     </message>
     <message>
         <source>Destination has an overlapping claim or duplicate altar GUID</source>
@@ -226,6 +230,26 @@
     <message>
         <source>Drak relief</source>
         <translation>德拉克浮雕</translation>
+    </message>
+    <message>
+        <source>Keep quest items on display</source>
+        <translation>将任务物品留在展台上</translation>
+    </message>
+    <message>
+        <source>Turn on Bring chest contents to use this option.</source>
+        <translation>开启“带上箱子里的物品”后即可使用此选项。</translation>
+    </message>
+    <message>
+        <source>The game may complete these collections on load. {collections}.</source>
+        <translation>加载世界时，游戏可能会完成以下收藏。{collections}。</translation>
+    </message>
+    <message>
+        <source>Orrery</source>
+        <translation>太阳系仪</translation>
+    </message>
+    <message>
+        <source>Orrery display pillar</source>
+        <translation>太阳系仪展示台</translation>
     </message>
     <message>
         <source>Pikemead statue</source>
@@ -656,8 +680,10 @@
         <translation>箱子将以空箱转移</translation>
     </message>
     <message>
-        <source>Quest pieces from these displays move into chests to preserve quest progress. {displays}.</source>
-        <translation>为保留任务进度，这些陈列中的任务物品将移到箱子中。{displays}。</translation>
+        <source>Quest Pieces chests needed near the altar · {count}
+Items from these displays go in the chests to preserve quest progress. {displays}.</source>
+        <translation>祭坛附近需要的“Quest Pieces”宝箱 · {count} 个
+这些展台内的物品将放入宝箱，以保留任务进度。{displays}。</translation>
     </message>
     <message>
         <source>Makes a backup of this world save, then updates it.</source>
