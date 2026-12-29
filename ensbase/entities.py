@@ -285,8 +285,8 @@ def _read_object_state(group: bytes, data: memoryview, *,
         raise SaveFormatError(error)
 
     if group == CHEST_GROUP:
-        # World-owned containers can have this state in the same sector stream.
-        if not placed_by_player and data[:4] == b"\x06\x03\x01\x00":
+        # This empty state occurs in both world-owned and player-placed storage.
+        if data[:4] == b"\x06\x03\x01\x00":
             return 4, bytes(data[:4])
         if data[:2] in (b"\x00\x01", b"\x02\x01"):
             size, _ = _read_inventory(data, 2, error)
