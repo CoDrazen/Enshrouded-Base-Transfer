@@ -749,5 +749,65 @@ Les objets de ces présentoirs vont dans les coffres pour conserver la progressi
         <source>Backing up and updating the world save…</source>
         <translation>Copie de sauvegarde et mise à jour du monde…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Vérifier les mises à jour</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>Voir sur GitHub</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>Mettre à jour</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>Recherche de mises à jour…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>Votre version est à jour ({version}).</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>{version} est disponible. Version installée {installed}.</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>Impossible de vérifier les mises à jour sur GitHub.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>Impossible de préparer la mise à jour. Réessayez ou téléchargez-la sur GitHub.</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>Téléchargement de la mise à jour… {percent} %</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>Préparation de la mise à jour…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>La mise à jour est prête. Terminez le transfert, puis choisissez « Mettre à jour ».</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>Impossible de lancer le programme d’installation.</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>Mise à jour vers {version} terminée.</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>La mise à jour a échoué. La version précédente a été restaurée.</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>Impossible de restaurer la version précédente. Les fichiers de récupération se trouvent dans .ebt-update.</translation>
+    </message>
 </context>
 </TS>

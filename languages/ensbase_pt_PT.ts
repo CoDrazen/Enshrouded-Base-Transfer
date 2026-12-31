@@ -749,5 +749,65 @@ Os itens destes expositores vão para os baús para preservar o progresso das mi
         <source>Backing up and updating the world save…</source>
         <translation>A criar uma cópia de segurança e a atualizar a gravação…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Verificar atualizações</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>Ver no GitHub</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>Atualizar agora</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>A verificar atualizações…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>Tem a versão mais recente ({version}).</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>{version} está disponível. Versão instalada {installed}.</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>Não foi possível verificar atualizações no GitHub.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>Não foi possível preparar a atualização. Tente novamente ou faça o download no GitHub.</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>A descarregar a atualização… {percent}%</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>A preparar a atualização…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>A atualização está pronta. Termine a transferência e selecione «Atualizar agora».</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>Não foi possível iniciar o instalador.</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>Atualização para {version} concluída.</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>A atualização falhou. A versão anterior foi restaurada.</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>Não foi possível restaurar a versão anterior. Os ficheiros de recuperação estão na pasta .ebt-update.</translation>
+    </message>
 </context>
 </TS>

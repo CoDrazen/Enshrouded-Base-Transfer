@@ -3,6 +3,7 @@
 import argparse
 from itertools import count
 import logging
+import os
 from pathlib import Path
 import re
 import sys
@@ -13,7 +14,7 @@ BASE_BUILDS_DIR = APP_ROOT / "Base Builds"
 sys.path.insert(0, str(APP_ROOT))
 
 try:
-    from PySide6.QtCore import QRect, QRectF, QSize, QThread, Qt, QUrl
+    from PySide6.QtCore import QRect, QRectF, QSize, QThread, QTimer, Qt, QUrl, Signal
     from PySide6.QtGui import QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QPainter, QPainterPath, QPen, QPixmap
     from PySide6.QtWidgets import (
         QApplication, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
@@ -30,6 +31,7 @@ from ensbase.base_package import (
 from ensbase.container import DependencyUnavailable, DestinationChanged, SaveFormatError
 from ensbase.voxel_package import altar_voxel_package, plan_placement
 from ensbase.world import Altar, World, is_older_world_format, read_world
+import portable_update
 from ui_language import (
     LANGUAGES, JoinedText, Message, UiLanguage, localized, msg, render, retranslate_widgets, with_cjk_fallback,
 )
@@ -53,6 +55,9 @@ QLabel#checkValue[tone="blocked"] { color: #f7bbb2; }
 QLabel#collectionWarning { color: #f0bc80; }
 QLabel#footerStatus[tone="ready"] { color: #a9e6c7; }
 QFrame#panel { background: #1a2225; border: 1px solid #303d41; border-radius: 14px; }
+QFrame#updateBar { background: #29271e; border: 1px solid #625542; border-radius: 8px; }
+QFrame#updateBar QPushButton { padding: 3px 10px; min-height: 20px; }
+QLabel#updateStatus { color: #f3d3a6; }
 QFrame#line { min-height: 1px; max-height: 1px; background: #333e41; border: none; }
 QCheckBox { background: transparent; }
 QTabWidget::pane { border: none; top: 5px; }
@@ -744,6 +749,9 @@ class ExportView(QWidget):
 
 
 class TransferWindow(QMainWindow):
+    update_progress = Signal(int)
+    update_unpacking = Signal()
+
     def __init__(self, language=None):
         super().__init__()
         self.language = language if language is not None else UiLanguage(APP_ROOT)
@@ -754,6 +762,11 @@ class TransferWindow(QMainWindow):
         self.resize(1090, 700)
         self.setMinimumSize(840, 600)
         self._task = None
+        self._update_task = None
+        self._update_release = None
+        self._update_stage = None
+        self._installer = None
+        self._installed_version = portable_update.installed_version(APP_ROOT)
         self._source_world: World | None = None
         self._source_package: BasePackage | None = None
         self._destination: World | None = None
@@ -763,6 +776,11 @@ class TransferWindow(QMainWindow):
         self._output: Path | None = None
         self._build()
         self._refresh_preview()
+        self.update_progress.connect(self._show_update_progress)
+        self.update_unpacking.connect(self._show_update_unpacking)
+        result = portable_update.update_result(APP_ROOT)
+        if result:
+            self._show_update_result(result)
 
     def _build(self):
         root = QWidget()
@@ -781,6 +799,9 @@ class TransferWindow(QMainWindow):
         heading.addWidget(label("Enshrouded Base Transfer", "title"))
         heading.addWidget(label(msg("Export bases and import them into world saves"), "subtitle", wrap=True))
         header.addLayout(heading, 1)
+        self.check_updates_button = button(msg("Check for updates"))
+        self.check_updates_button.clicked.connect(self._check_updates)
+        header.addWidget(self.check_updates_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.language_picker = Picker()
         self.language_picker.setMinimumWidth(116)
         localized(self.language_picker, msg("Interface language"), "setAccessibleName")
@@ -803,6 +824,7 @@ class TransferWindow(QMainWindow):
         self.tabs.addTab(import_view, render(msg("Import")))
         self.export_view = ExportView()
         self.tabs.addTab(self.export_view, render(msg("Export")))
+        self._build_update_bar(layout)
         layout = QVBoxLayout(import_view)
         layout.setContentsMargins(0, 7, 0, 0)
         layout.setSpacing(11)
@@ -833,6 +855,146 @@ class TransferWindow(QMainWindow):
         self.import_button.clicked.connect(self._confirm_import)
         footer.addWidget(self.import_button)
         layout.addLayout(footer)
+
+    def _build_update_bar(self, layout):
+        self.update_bar = QWidget()
+        wrap = QVBoxLayout(self.update_bar)
+        wrap.setContentsMargins(0, 7, 0, 0)
+        frame = QFrame()
+        frame.setObjectName("updateBar")
+        wrap.addWidget(frame)
+        row = QHBoxLayout(frame)
+        row.setContentsMargins(11, 6, 8, 6)
+        row.setSpacing(8)
+        self.update_label = label("", "updateStatus", wrap=True)
+        row.addWidget(self.update_label, 1)
+        self.release_button = button(msg("View release on GitHub"))
+        self.release_button.clicked.connect(self._open_release)
+        row.addWidget(self.release_button)
+        self.install_button = button(msg("Update now"))
+        self.install_button.clicked.connect(self._install_update)
+        row.addWidget(self.install_button)
+        self.update_bar.hide()
+        layout.addWidget(self.update_bar)
+
+    def _update_message(self, message, *, details="", offer=False):
+        localized(self.update_label, message)
+        self.update_label.setToolTip(details)
+        self.release_button.setVisible(offer)
+        can_install = offer and self._update_release.digest and portable_update.is_portable(APP_ROOT)
+        self.install_button.setVisible(bool(can_install))
+        self.install_button.setEnabled(self._update_task is None)
+        if self.update_bar.isHidden():
+            self.update_bar.show()
+            if self.isVisible() and not self.isMaximized() and not self.isFullScreen():
+                room = self.screen().availableGeometry().bottom() - self.frameGeometry().bottom()
+                self.resize(self.width(), self.height() + max(0, min(room, self.update_bar.sizeHint().height())))
+
+    def _run_update_task(self, operation, success, error_message):
+        task = Task(operation, self)
+        self._update_task = task
+        self.check_updates_button.setEnabled(False)
+        self.install_button.setEnabled(False)
+
+        def finish():
+            self._update_task = None
+            self.check_updates_button.setEnabled(True)
+            self.install_button.setEnabled(True)
+            if task.error:
+                self._update_message(error_message, details=str(task.error), offer=self._update_release is not None)
+            else:
+                success(task.result)
+            task.deleteLater()
+
+        task.finished.connect(finish, Qt.ConnectionType.QueuedConnection)
+        task.start()
+
+    def _check_updates(self):
+        if self._update_task is not None or self._update_stage is not None:
+            return
+        self._update_release = None
+        self._update_message(msg("Checking for updates…"))
+
+        def checked(release):
+            self._update_release = release
+            if release is None:
+                self._update_message(msg("You’re up to date ({version}).", version=self._installed_version))
+            else:
+                self._update_message(msg("{version} is available. Installed version {installed}.",
+                                         version=release.version, installed=self._installed_version), offer=True)
+
+        self._run_update_task(lambda: portable_update.check_for_update(self._installed_version), checked,
+                              msg("Could not check GitHub for updates."))
+
+    def _open_release(self):
+        if self._update_release is not None:
+            QDesktopServices.openUrl(QUrl(self._update_release.page))
+
+    def _install_update(self):
+        if self._update_task is not None or self._update_release is None:
+            return
+        if self._update_stage is not None:
+            self._restart_for_update()
+            return
+        release = self._update_release
+        self._show_update_progress(0)
+
+        def prepare():
+            portable_update.clear_finished_update(APP_ROOT)
+            return portable_update.prepare_update(APP_ROOT, release, self.update_progress.emit,
+                                                  self.update_unpacking.emit)
+
+        def prepared(stage):
+            self._update_stage = stage
+            self.check_updates_button.setEnabled(False)
+            self._restart_for_update()
+
+        self._run_update_task(prepare, prepared, msg("Could not prepare the update. Try again or download it on GitHub."))
+
+    def _show_update_progress(self, percent):
+        self._update_message(msg("Downloading update… {percent}%", percent=percent), offer=True)
+
+    def _show_update_unpacking(self):
+        self._update_message(msg("Preparing the update…"), offer=True)
+
+    def _restart_for_update(self):
+        if self._task is not None or self.export_view._task is not None:
+            self._update_message(msg("Update ready. Finish your transfer, then choose Update now."), offer=True)
+            return
+        try:
+            self.language.settings.sync()
+            self._installer = portable_update.launch_installer(self._update_stage, sys.argv[1:])
+        except OSError as exc:
+            self._update_message(msg("Could not start the installer."), details=str(exc), offer=True)
+            return
+        QApplication.quit()
+
+    def _show_update_result(self, result):
+        status = result.get("status")
+        if status == "updated":
+            message = msg("Updated to {version}.", version=self._installed_version)
+        elif status == "rolled_back":
+            message = msg("The update failed. The previous version was restored.")
+        else:
+            message = msg("The update could not be restored. Recovery files are in .ebt-update.")
+        self._update_message(message, details=result.get("details", ""))
+        if status in ("updated", "rolled_back"):
+            QTimer.singleShot(1500, self._clean_update_files)
+
+    def _clean_update_files(self):
+        if self._update_task is not None or self._update_stage is not None:
+            return
+        task = Task(lambda: portable_update.clear_finished_update(APP_ROOT), self)
+        self._update_task = task
+        self.check_updates_button.setEnabled(False)
+
+        def finish():
+            self._update_task = None
+            self.check_updates_button.setEnabled(True)
+            task.deleteLater()
+
+        task.finished.connect(finish, Qt.ConnectionType.QueuedConnection)
+        task.start()
 
     def _change_language(self, index):
         if not self.language.select(self.language_picker.itemData(index)):
@@ -1384,9 +1546,11 @@ class TransferWindow(QMainWindow):
         tone(self.footer_status, color)
 
     def closeEvent(self, event):
-        if self._task is not None or self.export_view._task is not None:
+        if self._task is not None or self.export_view._task is not None or self._update_task is not None:
             event.ignore()
             return
+        if self._update_stage is not None and self._installer is None:
+            portable_update.discard_prepared_update(self._update_stage)
         super().closeEvent(event)
 
 
@@ -1411,6 +1575,21 @@ def main():
         window.load_source(args.source, destination=args.destination)
     elif args.destination is not None:
         window.load_destination(args.destination)
+    if os.environ.pop("ENSBASE_UPDATE_RESTART", "") == "1":
+        ready = APP_ROOT / portable_update.STAGE_NAME / "ready"
+
+        def report_install():
+            result = portable_update.update_result(APP_ROOT)
+            if result is not None:
+                window._show_update_result(result)
+            else:
+                QTimer.singleShot(100, report_install)
+
+        def ready_to_run():
+            ready.touch()
+            report_install()
+
+        QTimer.singleShot(0, ready_to_run)
     return app.exec()
 
 

@@ -749,5 +749,65 @@ Die Gegenstände aus diesen Ausstellungsstücken kommen in die Truhen, damit der
         <source>Backing up and updating the world save…</source>
         <translation>Weltspielstand wird gesichert und aktualisiert…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Nach Updates suchen</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>Auf GitHub ansehen</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>Jetzt aktualisieren</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>Suche nach Updates…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>Du hast die neueste Version ({version}).</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>{version} ist verfügbar. Installierte Version {installed}.</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>GitHub konnte nicht nach Updates durchsucht werden.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>Das Update konnte nicht vorbereitet werden. Versuche es erneut oder lade es auf GitHub herunter.</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>Update wird heruntergeladen… {percent}%</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>Update wird vorbereitet…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>Update bereit. Schließe die Übertragung ab und wähle dann „Jetzt aktualisieren“.</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>Das Installationsprogramm konnte nicht gestartet werden.</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>Auf {version} aktualisiert.</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>Das Update ist fehlgeschlagen. Die vorherige Version wurde wiederhergestellt.</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>Die vorherige Version konnte nicht wiederhergestellt werden. Die Wiederherstellungsdateien liegen in .ebt-update.</translation>
+    </message>
 </context>
 </TS>

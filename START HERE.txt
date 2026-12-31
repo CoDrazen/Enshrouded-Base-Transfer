@@ -1,5 +1,5 @@
 Enshrouded Base Transfer
-Version 0.3.10-beta
+Version 0.4.0-beta
 
 Extract the entire archive into a folder you can write to. Keep the extracted
 files together. The app processes saves locally and runs offline.
@@ -24,6 +24,12 @@ Use the dropdown in the upper-right corner to choose English, Français,
 Español, Português, Deutsch, Русский, 简体中文, 한국어 or Polski.
 English is selected on first launch. The app saves your choice in
 settings.ini beside the launchers.
+
+Update the app
+
+Use Check for updates near the language selector. When a newer beta is
+available, View release on GitHub opens the release page. Update now checks
+the download and restarts the app. Your settings and Base Builds stay in place.
 
 Testing a transfer
 

@@ -749,5 +749,65 @@ Items from these displays go in the chests to preserve quest progress. {displays
         <source>Backing up and updating the world save…</source>
         <translation>Создание резервной копии и обновление сохранения мира…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Проверить обновления</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>Открыть на GitHub</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>Обновить сейчас</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>Проверка обновлений…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>Установлена последняя версия ({version}).</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>Доступна версия {version}. Текущая версия {installed}.</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>Не удалось проверить обновления на GitHub.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>Не удалось подготовить обновление. Повторите попытку или скачайте его с GitHub.</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>Загрузка обновления… {percent}%</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>Подготовка обновления…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>Обновление готово. Завершите перенос и нажмите «Обновить сейчас».</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>Не удалось запустить установщик.</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>Приложение обновлено до версии {version}.</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>Обновление не удалось. Предыдущая версия восстановлена.</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>Не удалось восстановить предыдущую версию. Файлы восстановления находятся в папке .ebt-update.</translation>
+    </message>
 </context>
 </TS>

@@ -749,5 +749,65 @@ Przedmioty z tych ekspozycji trafią do skrzyń, aby zachować postęp zadań. {
         <source>Backing up and updating the world save…</source>
         <translation>Tworzenie kopii zapasowej i aktualizowanie zapisu świata…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Sprawdź aktualizacje</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>Zobacz na GitHubie</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>Zaktualizuj teraz</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>Sprawdzanie aktualizacji…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>Masz najnowszą wersję ({version}).</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>Dostępna jest wersja {version}. Zainstalowana wersja {installed}.</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>Nie można sprawdzić aktualizacji na GitHubie.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>Nie można przygotować aktualizacji. Spróbuj ponownie lub pobierz ją z GitHuba.</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>Pobieranie aktualizacji… {percent}%</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>Przygotowywanie aktualizacji…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>Aktualizacja jest gotowa. Dokończ przenoszenie i wybierz „Zaktualizuj teraz”.</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>Nie można uruchomić instalatora.</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>Zaktualizowano do wersji {version}.</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>Aktualizacja nie powiodła się. Przywrócono poprzednią wersję.</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>Nie można przywrócić poprzedniej wersji. Pliki odzyskiwania znajdują się w katalogu .ebt-update.</translation>
+    </message>
 </context>
 </TS>

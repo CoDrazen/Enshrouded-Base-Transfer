@@ -749,5 +749,65 @@ Items from these displays go in the chests to preserve quest progress. {displays
         <source>Backing up and updating the world save…</source>
         <translation>正在备份并更新世界存档…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>检查更新</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>在 GitHub 上查看</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>立即更新</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>正在检查更新…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>当前已是最新版本（{version}）。</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>新版本 {version} 已发布。当前版本 {installed}。</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>无法在 GitHub 上检查更新。</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>无法准备更新。请重试或在 GitHub 上下载。</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>正在下载更新… {percent}%</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>正在准备更新…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>更新已就绪。请完成当前传输，然后选择“立即更新”。</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>无法启动安装程序。</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>已更新至 {version}。</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>更新失败，已恢复到上一版本。</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>无法恢复到上一版本。恢复文件位于 .ebt-update 文件夹。</translation>
+    </message>
 </context>
 </TS>

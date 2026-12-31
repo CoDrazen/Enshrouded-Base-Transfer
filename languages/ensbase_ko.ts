@@ -749,5 +749,65 @@ Items from these displays go in the chests to preserve quest progress. {displays
         <source>Backing up and updating the world save…</source>
         <translation>월드 저장 파일을 백업하고 업데이트하는 중…</translation>
     </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>업데이트 확인</translation>
+    </message>
+    <message>
+        <source>View release on GitHub</source>
+        <translation>GitHub에서 보기</translation>
+    </message>
+    <message>
+        <source>Update now</source>
+        <translation>지금 업데이트</translation>
+    </message>
+    <message>
+        <source>Checking for updates…</source>
+        <translation>업데이트 확인 중…</translation>
+    </message>
+    <message>
+        <source>You’re up to date ({version}).</source>
+        <translation>최신 버전({version})을 사용 중입니다.</translation>
+    </message>
+    <message>
+        <source>{version} is available. Installed version {installed}.</source>
+        <translation>{version} 버전을 사용할 수 있습니다. 현재 버전 {installed}.</translation>
+    </message>
+    <message>
+        <source>Could not check GitHub for updates.</source>
+        <translation>GitHub에서 업데이트를 확인할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the update. Try again or download it on GitHub.</source>
+        <translation>업데이트를 준비할 수 없습니다. 다시 시도하거나 GitHub에서 다운로드하세요.</translation>
+    </message>
+    <message>
+        <source>Downloading update… {percent}%</source>
+        <translation>업데이트 다운로드 중… {percent}%</translation>
+    </message>
+    <message>
+        <source>Preparing the update…</source>
+        <translation>업데이트 준비 중…</translation>
+    </message>
+    <message>
+        <source>Update ready. Finish your transfer, then choose Update now.</source>
+        <translation>업데이트가 준비되었습니다. 이전 작업을 마친 뒤 ‘지금 업데이트’를 선택하세요.</translation>
+    </message>
+    <message>
+        <source>Could not start the installer.</source>
+        <translation>설치 프로그램을 시작할 수 없습니다.</translation>
+    </message>
+    <message>
+        <source>Updated to {version}.</source>
+        <translation>{version} 버전으로 업데이트되었습니다.</translation>
+    </message>
+    <message>
+        <source>The update failed. The previous version was restored.</source>
+        <translation>업데이트에 실패했습니다. 이전 버전을 복원했습니다.</translation>
+    </message>
+    <message>
+        <source>The update could not be restored. Recovery files are in .ebt-update.</source>
+        <translation>이전 버전을 복원할 수 없습니다. 복구 파일은 .ebt-update 폴더에 있습니다.</translation>
+    </message>
 </context>
 </TS>

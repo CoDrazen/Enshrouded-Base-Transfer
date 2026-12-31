@@ -4,7 +4,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.3.10-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.4.0-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -13,7 +13,16 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-**v0.3.10-beta** fixes an export error caused by two additional chest save layouts. Chests keep their names, and their inventories are included when you turn on **Include chest contents**.
+## Update the app
+
+Select **Check for updates** near the language menu. If a newer beta is available, a bar at the bottom of the app shows two options.
+
+- **View release on GitHub** opens the release notes and manual download.
+- **Update now** downloads and checks the ZIP, then restarts the app to install it. If a transfer is in progress when the download finishes, finish the transfer and choose **Update now** again.
+
+The updater keeps your settings, **Base Builds**, world saves and backups. You can export and import while offline. The update check and download need an internet connection.
+
+If you’re upgrading from v0.3.x, download the ZIP above and extract it into a new folder. Copy **Base Builds** and `settings.ini` from your previous folder to bring over your packages and settings.
 
 ## Choose your language
 
@@ -124,6 +133,8 @@ sh run.sh
 ```
 
 On later launches, use **Start on Windows.vbs** or **Start on Linux.desktop**, or run the same launcher from the terminal. The app uses the virtual environment in the cloned folder.
+
+From a Git checkout, use **Check for updates** and **View release on GitHub**. **Update now** is available in the standalone portable app.
 
 The clone includes the translation files it needs. To update a translation, see the [translation guide](languages/README.md).
 
