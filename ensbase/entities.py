@@ -67,7 +67,8 @@ LIVING_ANIMAL_TEMPLATES = LIVESTOCK_TEMPLATES | PET_TEMPLATES | FISH_TEMPLATES
 PORTABLE_ANIMAL_TEMPLATES = LIVESTOCK_TEMPLATES | FISH_TEMPLATES
 CHEST_STATE = bytes.fromhex("01 1a 41 d6 01 09")
 CHEST_STACK = struct.Struct("<BIHB")
-STORAGE_INVENTORY_OFFSETS = {1: 6, 3: 6, 0x09: 14, 0x11: 7, 0x19: 15}
+STORAGE_INVENTORY_OFFSETS = {1: 6, 3: 6, 0x09: 14, 0x0B: 14, 0x11: 7, 0x19: 15, 0x1D: 16}
+STORAGE_NAME_OFFSETS = {0x09: 5, 0x0B: 5, 0x19: 5, 0x1D: 6}
 # Armor displayed on mannequins can include a four-byte field under flag 0x08.
 ITEM_FIELDS = ((0x01, 1), (0x02, 8), (0x04, 8), (0x08, 4), (0x10, 2), (0x20, 5))
 ITEM_FIELD_MASK = sum(flag for flag, _ in ITEM_FIELDS)
@@ -598,7 +599,8 @@ def sign_string_keys(placements: tuple[PlacedSector, ...]) -> set[int]:
 
 def object_string_keys(placements: tuple[PlacedSector, ...]) -> set[int]:
     storage_keys = {key for sector in placements if sector.group == CHEST_GROUP for obj in sector.objects
-                    if obj.state[0] in (0x09, 0x19) and (key := int.from_bytes(obj.state[5:13], "little"))}
+                    if (offset := STORAGE_NAME_OFFSETS.get(obj.state[0])) is not None
+                    and (key := int.from_bytes(obj.state[offset:offset + 8], "little"))}
     return sign_string_keys(placements) | storage_keys
 
 
