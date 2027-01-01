@@ -2,10 +2,11 @@
 
 Copy a base you built in Enshrouded 1.0 into another world. The base goes in the same spot on the map. You can also decide whether to bring its stored items, animals, and crops.
 
-
 [![Download beta](https://img.shields.io/badge/Download-beta-238636)](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-536B89)](https://github.com/CoDrazen/Enshrouded-Base-Transfer/blob/main/LICENSE)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-B93745?logo=kofi&logoColor=white)](https://ko-fi.com/codrazen)
+
+> ☕ If EBT helped you bring a favorite base into another world, you’re welcome to [buy me a coffee on Ko-fi](https://ko-fi.com/codrazen). Giving the repo a star on GitHub also helps other Enshrouded players find it. Thanks for trying it! :)
 
 ## Download and open the app
 
