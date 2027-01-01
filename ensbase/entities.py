@@ -332,6 +332,8 @@ def _read_object_state(group: bytes, data: memoryview, *,
                     size = flag + 9 + 8 * data[flag]
     elif group == WATER_GROUP:
         size = {0: 1, 1: 9, 2: 5, 3: 13, 0x16: 11, 0x1e: 19}.get(data[0], 0)
+        if data[:2] == b"\x04\x01":
+            size = 2
     elif group == CROP_GROUP and len(data) >= 15 and data[1] == 3:
         size = 15 if (1 <= data[0] <= 100 and data[6] == 0xff or
                       1 <= data[0] <= 7 and 1 <= data[6] <= 7 or
@@ -384,7 +386,8 @@ def _portable_animal_state(template: bytes, state: bytes) -> bytes:
     # A client save can include a nearby movement position and flags before
     # the three world-relative clocks. All four fields reset on transfer.
     x, y, z, flags = struct.unpack_from("<3fB", state, size - 37)
-    if flags not in (0, 4, 12, 15) or not all(map(isfinite, (x, y, z))):
+    known_flags = (0, 1, 4, 12, 15) if size == 49 else (0, 4, 12, 15)
+    if flags not in known_flags or not all(map(isfinite, (x, y, z))):
         raise SaveFormatError("A livestock record contains unverified world-specific data.")
     return state[:size - 37] + bytes(37)
 

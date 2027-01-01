@@ -10,7 +10,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.4.0-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.4.1-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -18,6 +18,11 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
    - **Linux (64-bit Intel or AMD).** Open **Start on Linux.desktop**. Choose **Allow Launching** if your file manager asks. The first launch may take a few seconds. If the launcher will not open, open a terminal in the extracted folder and run `sh run.sh`.
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
+
+## What’s new in v0.4.1-beta
+
+- Fixed an export error caused by an unrecognized water-fixture record. The error could also block exports of other bases in the same world.
+- Fixed an export error when including livestock with a particular saved movement state.
 
 ## Update the app
 
