@@ -10,7 +10,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.4.4-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.4.5-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -19,9 +19,9 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-## What’s new in v0.4.4-beta
+## What’s new in v0.4.5-beta
 
-- Fixed a livestock export error caused by two additional saved movement states. Affected bases can now export with livestock and released fish enabled.
+- Fixed an import error caused by a Sound Player state in the destination world. The game stores Sound Players alongside doors, so the error appeared as "Unrecognized doors state in the save." You can retry with your existing base package.
 
 ## Update the app
 

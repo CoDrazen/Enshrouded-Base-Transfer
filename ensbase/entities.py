@@ -27,6 +27,7 @@ NPC_GROUPS = frozenset(bytes.fromhex(tag) for tag in ("30c9f486", "2b21dfb0"))
 FIXTURE_GROUP = bytes.fromhex("67b265b2")
 SIGN_GROUP = bytes.fromhex("c440638f")
 DOOR_GROUP = bytes.fromhex("91d9f3d9")
+SOUND_PLAYER_TEMPLATE = UUID("791893c9-43ec-4ea3-a42f-9b80da3015e2").bytes_le
 TELEPORT_GROUP = bytes.fromhex("e9c572de")
 WATER_GROUP = bytes.fromhex("b05635d6")
 CROP_GROUP = bytes.fromhex("3268c58d")
@@ -324,6 +325,8 @@ def _read_object_state(group: bytes, data: memoryview, *, template: bytes | None
         size = {0: 3, 1: 7, 3: 12}.get(data[1], 0)
         if data[0] == 0 and data[2] == 1:
             size = {3: 17, 0x0b: 25}.get(data[1], size)
+        elif data[:3] == b"\x01\x0b\x01" and template == SOUND_PLAYER_TEMPLATE:
+            size = 25
         if data[0] in (0, 1) and data[2] == 2:
             size = {3: 16, 0x0b: 24}.get(data[1], size)
         if not size and data[2] == 0:
