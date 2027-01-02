@@ -19,9 +19,8 @@ from .entities import (
     ANIMAL_GROUP, CHEST_GROUP, CHEST_STATE, CROP_GROUP, LEGACY_TEMPLATES, OBJECT_NAMES, PLACED_GROUP_NAMES, STATION_GROUP,
     EntityTable, PlacedObject, PlacedSector, chest_inventories, object_positions, object_rotations_match,
     object_string_keys, read_entities, read_placed_objects, station_inventory_offset, storage_inventory_offset,
-    storage_stack_count, storage_stacks,
-    workstation_inventories,
-    transplant_entities, validate_altar_record, validate_placed_objects,
+    storage_stack_count, storage_stacks, teleport_platform_states, transplant_entities, validate_altar_record,
+    validate_placed_objects, workstation_inventories,
 )
 from .placement_limits import check_placed_object_limits
 from .quest_placement import chest_transform, find_chest_positions
@@ -599,6 +598,8 @@ def audit_base_import(package: BasePackage, before: World, after: World, *,
     result["placed_object_positions_match_package"] = placements_match
     rotations_match = bool(imported and object_rotations_match(expected_props, placed_props))
     result["placed_object_orientations_match_package"] = rotations_match
+    teleporters_match = teleport_platform_states(placed_props) == teleport_platform_states(expected_props)
+    result["teleport_platform_links_match_package"] = teleporters_match
     contents_match = bool(imported and chest_inventories(placements) == chest_inventories(package.placements))
     result["chest_contents_match_selection"] = contents_match
     workstation_contents_match = bool(imported and
@@ -614,6 +615,6 @@ def audit_base_import(package: BasePackage, before: World, after: World, *,
     signs_match = (object_string_keys(placements) == dict(package.sign_texts).keys() and
                    all(names.get(key) == value for key, value in package.sign_texts))
     result["sign_text_matches_package"] = signs_match
-    result["passed"] = (result["passed"] and placements_match and rotations_match and contents_match and
+    result["passed"] = (result["passed"] and placements_match and rotations_match and teleporters_match and contents_match and
                         workstation_contents_match and animals_match and signs_match)
     return result

@@ -27,9 +27,15 @@ NPC_GROUPS = frozenset(bytes.fromhex(tag) for tag in ("30c9f486", "2b21dfb0"))
 FIXTURE_GROUP = bytes.fromhex("67b265b2")
 SIGN_GROUP = bytes.fromhex("c440638f")
 DOOR_GROUP = bytes.fromhex("91d9f3d9")
+TELEPORT_GROUP = bytes.fromhex("e9c572de")
 WATER_GROUP = bytes.fromhex("b05635d6")
 CROP_GROUP = bytes.fromhex("3268c58d")
 FURNITURE_GROUP = bytes.fromhex("18a91d40")
+TELEPORT_TEMPLATES = {
+    UUID("2c29696f-1637-4d59-b817-904f512d13b6").bytes_le: "Teleport platform",
+    UUID("354e2b06-9d3c-4bb2-8436-85fda042ae70").bytes_le: "Tower teleport platform",
+}
+TELEPORT_STATE = struct.Struct("<IIB")
 WATER_DISPENSER_TEMPLATES = frozenset(UUID(guid).bytes_le for guid in (
     "a832d0df-2706-4560-834a-a1bdf0908a4e",  # Stone
     "7f5fa716-fc26-451d-bf11-e90076a8981f",  # Metal
@@ -83,6 +89,7 @@ PLACED_GROUP_NAMES = {
     FIXTURE_GROUP: "Fixtures",
     SIGN_GROUP: "Signs",
     DOOR_GROUP: "Doors",
+    TELEPORT_GROUP: "Teleport platforms",
     WATER_GROUP: "Water fixtures",
     CROP_GROUP: "Planted crops",
     FURNITURE_GROUP: "Furniture and decorations",
@@ -97,6 +104,7 @@ LEGACY_TEMPLATES = {
     FURNITURE_GROUP: (UUID("9b1b68dd-1d4f-408d-aaf8-5bb82badd7d5").bytes_le, "Wooden Bed", 5),
 }
 OBJECT_NAMES = {template: name for template, name, _ in LEGACY_TEMPLATES.values()}
+OBJECT_NAMES.update(TELEPORT_TEMPLATES)
 OBJECT_NAMES.update({UUID(guid).bytes_le: name for guid, name in (
     ("3a0a6606-6096-464c-b2ac-1d81449bd360", "Loom"),
     ("5f538bd2-6ab1-4289-b087-a395f5a8aceb", "Tanning Station"),
@@ -279,15 +287,15 @@ def _read_station_state(data: memoryview, error: str, *, include_contents: bool 
     return size, idle_state
 
 
-def _read_object_state(group: bytes, data: memoryview, *,
+def _read_object_state(group: bytes, data: memoryview, *, template: bytes | None = None,
                        include_contents: bool = False, placed_by_player: bool = True) -> tuple[int, bytes]:
     error = f"Unrecognized {PLACED_GROUP_NAMES[group].lower()} state in the save."
     if not data:
         raise SaveFormatError(error)
 
     if group == CHEST_GROUP:
-        # This empty state occurs in both world-owned and player-placed storage.
-        if data[:4] == b"\x06\x03\x01\x00":
+        # These empty states omit the normal storage inventory header.
+        if data[:4] in (b"\x04\x02\x01\x00", b"\x06\x03\x01\x00"):
             return 4, bytes(data[:4])
         if data[:2] in (b"\x00\x01", b"\x02\x01"):
             size, _ = _read_inventory(data, 2, error)
@@ -330,6 +338,10 @@ def _read_object_state(group: bytes, data: memoryview, *,
                 flag = 12 if data[1] == 0x43 else 20
                 if len(data) > flag and data[flag] in (0, 1):
                     size = flag + 9 + 8 * data[flag]
+    elif group == TELEPORT_GROUP and template in TELEPORT_TEMPLATES and len(data) >= TELEPORT_STATE.size:
+        # Keep both endpoint IDs. A platform can point to an endpoint outside the claim.
+        source, target, flag = TELEPORT_STATE.unpack_from(data)
+        size = TELEPORT_STATE.size if source and target and flag == 0 else 0
     elif group == WATER_GROUP:
         size = {0: 1, 1: 9, 2: 5, 3: 13, 0x16: 11, 0x1e: 19}.get(data[0], 0)
         if data[:2] == b"\x04\x01":
@@ -393,7 +405,7 @@ def _portable_animal_state(template: bytes, state: bytes) -> bytes:
 
 
 def _read_placed_group(group: EntityGroup, palette: tuple[bytes, ...], *,
-                       contents_in: Altar | None = None) -> list[PlacedSector]:
+                       contents_in: Altar | None = None, include_world_owned: bool = False) -> list[PlacedSector]:
     data = group.body
     payload = memoryview(data)
     offset = 0
@@ -428,11 +440,11 @@ def _read_placed_group(group: EntityGroup, palette: tuple[bytes, ...], *,
             include_contents = (contents_in is not None and placed_by_player
                                 and _inside_claim(contents_in, origin, transform))
             state_size, state = _read_object_state(
-                group.tag, payload[offset + 16:], include_contents=include_contents,
+                group.tag, payload[offset + 16:], template=template, include_contents=include_contents,
                 placed_by_player=placed_by_player,
             )
             offset += 16 + state_size
-            if placed_by_player:
+            if placed_by_player or include_world_owned:
                 objects.append(PlacedObject(template, transform, state))
         if objects:
             placed.append(PlacedSector(group.tag, origin, tuple(objects)))
@@ -489,6 +501,7 @@ def validate_placed_objects(sectors: tuple[PlacedSector, ...], altar: Altar, *,
                             include_chest_contents: bool = False, include_animals: bool = False,
                             include_workstation_contents: bool = False) -> None:
     seen = set()
+    teleport_ids = set()
     for sector in sectors:
         if (sector.group not in PLACED_GROUP_NAMES or len(sector.origin) != 3 or not sector.objects
                 or (sector.group, sector.origin) in seen):
@@ -500,6 +513,8 @@ def validate_placed_objects(sectors: tuple[PlacedSector, ...], altar: Altar, *,
                 raise SaveFormatError("Invalid placed-object template or transform.")
             if obj.template in WATER_DISPENSER_TEMPLATES and sector.group != WATER_GROUP:
                 raise SaveFormatError("Invalid water dispenser object group.")
+            if obj.template in TELEPORT_TEMPLATES and sector.group != TELEPORT_GROUP:
+                raise SaveFormatError("Invalid teleport platform object group.")
             if sector.group == ANIMAL_GROUP:
                 if not include_animals or obj.template not in PORTABLE_ANIMAL_TEMPLATES:
                     raise SaveFormatError("This package cannot transfer this animal.")
@@ -510,9 +525,15 @@ def validate_placed_objects(sectors: tuple[PlacedSector, ...], altar: Altar, *,
                     raise SaveFormatError("Animal template in a non-animal object group.")
                 keep_contents = ((sector.group == CHEST_GROUP and include_chest_contents) or
                                  (sector.group == STATION_GROUP and include_workstation_contents))
-                size, state = _read_object_state(sector.group, memoryview(obj.state), include_contents=keep_contents)
+                size, state = _read_object_state(sector.group, memoryview(obj.state), template=obj.template,
+                                                 include_contents=keep_contents)
             if size != len(obj.state) or state != obj.state:
                 raise SaveFormatError("Base package contains non-transferable object state.")
+            if sector.group == TELEPORT_GROUP:
+                endpoint = u32(state, 0)
+                if endpoint in teleport_ids:
+                    raise SaveFormatError("The base has duplicate teleport platform endpoint IDs.")
+                teleport_ids.add(endpoint)
             if not _inside_claim(altar, sector.origin, obj.transform):
                 raise SaveFormatError("Placed object is outside the exported claim")
 
@@ -531,6 +552,11 @@ def transplant_entities(destination: EntityTable, altar: Altar, record: bytes,
         if _sector_headers(group.body, sectors):
             raise SaveFormatError("Destination already has entity data in a sector intersecting the claim")
         additions = [sector for sector in placements if sector.group == group.tag]
+        if group.tag == TELEPORT_GROUP and additions and group.sector_count:
+            endpoint_ids = {u32(obj.state, 0) for sector in additions for obj in sector.objects}
+            existing = _read_placed_group(group, destination.palette, include_world_owned=True)
+            if any(u32(obj.state, 0) in endpoint_ids for sector in existing for obj in sector.objects):
+                raise SaveFormatError("An incoming teleport platform endpoint ID already exists in the destination.")
         sector_count = group.sector_count + len(additions)
         if sector_count > 0xFFFF:
             raise SaveFormatError("Destination entity group has no free sector slots")
@@ -558,6 +584,11 @@ def transplant_entities(destination: EntityTable, altar: Altar, record: bytes,
 def object_positions(placements: tuple[PlacedSector, ...]) -> Counter:
     return Counter((sector.group, obj.template, _position(sector.origin, obj.transform))
                    for sector in placements for obj in sector.objects)
+
+
+def teleport_platform_states(placements: tuple[PlacedSector, ...]) -> Counter:
+    return Counter((obj.template, _position(sector.origin, obj.transform), obj.state)
+                   for sector in placements if sector.group == TELEPORT_GROUP for obj in sector.objects)
 
 
 def chest_inventories(placements: tuple[PlacedSector, ...]) -> Counter:
