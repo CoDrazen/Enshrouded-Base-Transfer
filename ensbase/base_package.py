@@ -1,7 +1,7 @@
 """Export and import complete claims for the verified SV2C save layout."""
 
 from dataclasses import dataclass, replace
-from collections import defaultdict
+from collections import Counter, defaultdict
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -10,6 +10,10 @@ import struct
 from uuid import UUID
 from zipfile import BadZipFile, ZIP_STORED, ZipFile
 
+from .building_pieces import (
+    SNAPPING_SECTION, BuildingPieceCell, claim_building_pieces, decode_building_pieces, encode_building_pieces,
+    merge_building_pieces, read_snapping,
+)
 from .container import (
     MAX_SAVE_SIZE, SECTION_HEADER_SIZE, DependencyUnavailable, DestinationChanged,
     SaveFormatError, Section, compress_payload, parse_container, read_save_bytes,
@@ -37,10 +41,13 @@ BASE_VERSION = 2
 EXTRAS_VERSION = 3
 BUILD_EXTRAS_VERSION = 4
 WORKSTATION_CONTENTS_VERSION = 5
+BUILDING_PIECES_VERSION = 6
 ALTAR_FILE = "altar.bin"
+BUILDING_PIECES_FILE = "building-pieces.bin"
 MANIFEST_FILE = "manifest.json"
 # The manifest carries every placed-object record and its selected inventory data.
 MAX_BASE_MANIFEST = 4 * 1024 * 1024
+MAX_TRANSFER_PACKAGE_SIZE = MAX_SAVE_SIZE + MAX_BASE_MANIFEST + 1024
 # Filled displays can complete these collections when the game loads them.
 QUEST_DISPLAYS = {
     1902069142: (3380956198, "Alchemist wall hanging"),
@@ -64,6 +71,7 @@ class BasePackage:
     version: int = BASE_VERSION
     # The manifest's sign_texts field also carries saved chest labels.
     sign_texts: tuple[tuple[int, str], ...] = ()
+    building_pieces: tuple[BuildingPieceCell, ...] = ()
 
     @property
     def chest_stack_count(self) -> int:
@@ -109,7 +117,8 @@ class BasePackage:
 
 def _base_package(world_guid: UUID, altar: Altar, record: bytes,
                   placements: tuple[PlacedSector, ...], *, version: int = BASE_VERSION,
-                  sign_texts: tuple[tuple[int, str], ...] = ()) -> BasePackage:
+                  sign_texts: tuple[tuple[int, str], ...] = (),
+                  building_pieces: tuple[BuildingPieceCell, ...] = ()) -> BasePackage:
     voxels = altar_voxel_package(world_guid, altar)
     validate_altar_record(record, altar)
     validate_placed_objects(placements, altar, include_chest_contents=version >= EXTRAS_VERSION,
@@ -141,7 +150,10 @@ def _base_package(world_guid: UUID, altar: Altar, record: bytes,
     name_key = int.from_bytes(record[38:46], "little")
     if name_key in object_texts and object_texts[name_key] != name:
         raise SaveFormatError("The altar and a placed object share a custom string key with different text.")
-    return BasePackage(voxels, altar, record, placements, version, sign_texts)
+    if bool(building_pieces) != (version == BUILDING_PIECES_VERSION) or (
+            building_pieces and claim_building_pieces(building_pieces, altar) != building_pieces):
+        raise SaveFormatError("Invalid building-piece records for the exported claim.")
+    return BasePackage(voxels, altar, record, placements, version, sign_texts, building_pieces)
 
 
 def base_export_blocker(world: World) -> str | None:
@@ -186,8 +198,12 @@ def build_base_package(world: World, selector: str, *, include_chest_contents: b
         version = BUILD_EXTRAS_VERSION
     if include_workstation_contents:
         version = WORKSTATION_CONTENTS_VERSION
+    snapping, _ = read_snapping(world.container.find(SNAPPING_SECTION))
+    building_pieces = claim_building_pieces(snapping, altar)
+    if building_pieces:
+        version = BUILDING_PIECES_VERSION
     return _base_package(world.container.identity, altar, record, placements,
-                         version=version, sign_texts=sign_texts)
+                         version=version, sign_texts=sign_texts, building_pieces=building_pieces)
 
 
 def export_base(world: World, selector: str, output: Path, *, include_chest_contents: bool = False,
@@ -210,6 +226,9 @@ def export_base(world: World, selector: str, output: Path, *, include_chest_cont
     }
     if package.sign_texts:
         manifest["sign_texts"] = package.sign_texts
+    piece_data = encode_building_pieces(package.building_pieces) if package.building_pieces else b""
+    if piece_data:
+        manifest["building_pieces_sha256"] = sha256(piece_data).hexdigest()
     raw_manifest = json.dumps(manifest, ensure_ascii=True).encode("utf-8")
     if len(raw_manifest) > MAX_BASE_MANIFEST:
         raise SaveFormatError("Base package manifest exceeds size limit")
@@ -217,6 +236,10 @@ def export_base(world: World, selector: str, output: Path, *, include_chest_cont
     with ZipFile(buffer, "w", compression=ZIP_STORED) as archive:
         archive.writestr(MANIFEST_FILE, raw_manifest)
         archive.writestr(ALTAR_FILE, altar.section.data)
+        if piece_data:
+            archive.writestr(BUILDING_PIECES_FILE, piece_data)
+    if buffer.tell() > MAX_TRANSFER_PACKAGE_SIZE:
+        raise SaveFormatError("Transfer package exceeds size limit")
     write_new_file(output, buffer.getbuffer())
     return package
 
@@ -240,9 +263,12 @@ def _load_placed_sector(sector: dict, version: int) -> PlacedSector:
 
 
 def _load_base(archive: ZipFile) -> BasePackage:
-    if sorted(archive.namelist()) != [ALTAR_FILE, MANIFEST_FILE]:
-        raise SaveFormatError("Base package must contain one claim and one manifest")
-    for name, limit in ((ALTAR_FILE, MAX_SAVE_SIZE), (MANIFEST_FILE, MAX_BASE_MANIFEST)):
+    limits = {ALTAR_FILE: MAX_SAVE_SIZE, MANIFEST_FILE: MAX_BASE_MANIFEST}
+    if BUILDING_PIECES_FILE in archive.namelist():
+        limits[BUILDING_PIECES_FILE] = MAX_SAVE_SIZE
+    if sorted(archive.namelist()) != sorted(limits):
+        raise SaveFormatError("Unexpected base package entries")
+    for name, limit in limits.items():
         entry = archive.getinfo(name)
         if (entry.compress_type != ZIP_STORED or entry.flag_bits & 1 or
                 entry.file_size > limit or entry.file_size != entry.compress_size):
@@ -251,7 +277,8 @@ def _load_base(archive: ZipFile) -> BasePackage:
     if (not isinstance(manifest, dict) or manifest.get("format") != BASE_FORMAT or
             type(manifest.get("version")) is not int or
             manifest["version"] not in
-            (1, BASE_VERSION, EXTRAS_VERSION, BUILD_EXTRAS_VERSION, WORKSTATION_CONTENTS_VERSION)):
+            (1, BASE_VERSION, EXTRAS_VERSION, BUILD_EXTRAS_VERSION, WORKSTATION_CONTENTS_VERSION,
+             BUILDING_PIECES_VERSION)):
         raise SaveFormatError("Unsupported base package version")
     data = archive.read(ALTAR_FILE)
     if (data[:SECTION_HEADER_SIZE] != struct.pack("<4sIHI", b"S2BH", 2, 2, 2) or
@@ -262,17 +289,26 @@ def _load_base(archive: ZipFile) -> BasePackage:
         raise SaveFormatError("Invalid Flame Altar custom name")
     altar = replace(parse_altar(Section("base", 0, 0, data, 2, 2, 2)), display_name=name)
     version = manifest["version"]
+    building_pieces = ()
+    if (version == BUILDING_PIECES_VERSION) != (BUILDING_PIECES_FILE in limits):
+        raise SaveFormatError("Base package has missing or unexpected building-piece data.")
+    if version == BUILDING_PIECES_VERSION:
+        piece_data = archive.read(BUILDING_PIECES_FILE)
+        if sha256(piece_data).hexdigest() != manifest["building_pieces_sha256"]:
+            raise SaveFormatError("Base package building-piece data does not match its manifest.")
+        building_pieces, _ = decode_building_pieces(piece_data)
     placements = tuple(_load_placed_sector(sector, version) for sector in manifest["placed_sectors"])
     return _base_package(UUID(manifest["source_world_guid"]), altar,
                          bytes.fromhex(manifest["altar_record"]), placements, version=version,
-                         sign_texts=tuple((key, value) for key, value in manifest.get("sign_texts", ())))
+                         sign_texts=tuple((key, value) for key, value in manifest.get("sign_texts", ())),
+                         building_pieces=building_pieces)
 
 
 def read_transfer_package(path: Path) -> VoxelPackage | BasePackage:
     try:
         with path.open("rb") as stream:
             stream.seek(0, 2)
-            if stream.tell() > MAX_SAVE_SIZE + MAX_BASE_MANIFEST + 1024:
+            if stream.tell() > MAX_TRANSFER_PACKAGE_SIZE:
                 raise SaveFormatError("Transfer package exceeds size limit")
             stream.seek(0)
             with ZipFile(stream) as archive:
@@ -444,6 +480,9 @@ def _stage_import(package: BasePackage, destination: World, entities: EntityTabl
             raise SaveFormatError(f"Destination {section.name} already references the imported altar")
     body = transplant_entities(entities, package.altar, package.record, package.placements)
     updated_entity = replace(entity, data=entity.data[:SECTION_HEADER_SIZE] + compress_payload(body))
+    previous_snapping = destination.container.find(SNAPPING_SECTION)
+    snapping = (merge_building_pieces(previous_snapping, package.altar, package.building_pieces)
+                if package.building_pieces else None)
     strings = _destination_strings(destination, package)
     previous_strings = destination.container.find("custom_strings")
     base_name = next(f"base{index:02}" for index in range(count + 1)
@@ -458,6 +497,10 @@ def _stage_import(package: BasePackage, destination: World, entities: EntityTabl
             sections.append(updated_meta)
         elif section.name == entity.name:
             sections.extend((new_altar, updated_entity))
+            if snapping is not None and previous_snapping is None:
+                sections.append(snapping)
+        elif snapping is not None and section.name == SNAPPING_SECTION:
+            sections.append(snapping)
         elif strings is not None and section.name == strings.name:
             sections.append(strings)
         else:
@@ -470,8 +513,11 @@ def _stage_import(package: BasePackage, destination: World, entities: EntityTabl
     rebuilt = rebuild_container(replace(destination.container, sections=tuple(
         replace(section, offset=index) for index, section in enumerate(sections))))
     world = parse_world(parse_container(rebuilt))
+    changed = {meta.name, entity.name, "custom_strings"}
+    if snapping is not None:
+        changed.add(SNAPPING_SECTION)
     for previous in original:
-        if previous.name not in (meta.name, entity.name, "custom_strings"):
+        if previous.name not in changed:
             if world.container.require(previous.name).data != previous.data:
                 raise SaveFormatError(f"Import changed destination section {previous.name}")
     if world.container.require(meta.name).data[:-1] != meta.data[:-1]:
@@ -617,4 +663,15 @@ def audit_base_import(package: BasePackage, before: World, after: World, *,
     result["sign_text_matches_package"] = signs_match
     result["passed"] = (result["passed"] and placements_match and rotations_match and teleporters_match and contents_match and
                         workstation_contents_match and animals_match and signs_match)
+    if package.building_pieces:
+        def piece_counts(cells):
+            return Counter((cell.x, cell.z, record) for cell in cells for record in cell.records)
+
+        previous_pieces, _ = read_snapping(before.container.find(SNAPPING_SECTION))
+        current_pieces, _ = read_snapping(after.container.find(SNAPPING_SECTION))
+        replaced_pieces = claim_building_pieces(previous_pieces, package.altar)
+        expected_pieces = piece_counts(previous_pieces) - piece_counts(replaced_pieces) + piece_counts(package.building_pieces)
+        pieces_match = piece_counts(current_pieces) == expected_pieces
+        result["building_piece_records_match_transfer"] = pieces_match
+        result["passed"] = result["passed"] and pieces_match
     return result

@@ -21,7 +21,7 @@ REPOSITORY = "CoDrazen/Enshrouded-Base-Transfer"
 RELEASES_URL = f"https://github.com/{REPOSITORY}/releases"
 RELEASES_API = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"
 VERSION = re.compile(r"v(\d+)\.(\d+)\.(\d+)(?:-beta(?:\.(\d+))?)?", re.ASCII)
-BASE_VERSION = "v0.4.2-beta"
+BASE_VERSION = "v0.4.3-beta"
 STAGE_NAME = ".ebt-update"
 MAX_DOWNLOAD = 2 * 1024**3
 MAX_UNPACKED = 4 * 1024**3
