@@ -10,7 +10,7 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 ## Download and open the app
 
-1. Download **EBT-v0.4.3-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
+1. Download **EBT-v0.4.4-beta.zip** from [GitHub Releases](https://github.com/CoDrazen/Enshrouded-Base-Transfer/releases).
 2. Extract the whole ZIP into its own folder.
 3. Open the launcher for your computer.
 
@@ -19,10 +19,9 @@ Copy a base you built in Enshrouded 1.0 into another world. The base goes in the
 
 The download includes everything the app needs to start on a supported desktop. It runs offline.
 
-## What’s new in v0.4.3-beta
+## What’s new in v0.4.4-beta
 
-- Transfers the saved building-piece records that let the construction hammer remove whole floors and walls after import. Use the matching piece in the hammer menu.
-- Older base packages still open. To bring building-piece records from an earlier transfer, re-export from the original world and import into a copy of the destination from before the transfer.
+- Fixed a livestock export error caused by two additional saved movement states. Affected bases can now export with livestock and released fish enabled.
 
 ## Update the app
 

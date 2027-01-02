@@ -398,7 +398,11 @@ def _portable_animal_state(template: bytes, state: bytes) -> bytes:
     # A client save can include a nearby movement position and flags before
     # the three world-relative clocks. All four fields reset on transfer.
     x, y, z, flags = struct.unpack_from("<3fB", state, size - 37)
-    known_flags = (0, 1, 4, 12, 15) if size == 49 else (0, 4, 12, 15)
+    known_flags = (0, 4, 12, 15)
+    if size == 39:
+        known_flags += (16, 28)
+    elif size == 49:
+        known_flags += (1, 28)
     if flags not in known_flags or not all(map(isfinite, (x, y, z))):
         raise SaveFormatError("A livestock record contains unverified world-specific data.")
     return state[:size - 37] + bytes(37)
